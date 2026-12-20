@@ -33,7 +33,7 @@ const URL = process.argv[2] || 'http://localhost:5431/';
     // タップ→タップで 送る
     const q = await p.evaluate(() => { const { W, P } = WARDBG, r = document.querySelector('.wcv').getBoundingClientRect(), s = W.N.find(n => n.own === 1), d = s.nb.find(k => W.N[k].own !== 1); return [s.i, d].map(i => [P()[i][0] + r.left, P()[i][1] + r.top]); });
     await p.touchscreen.tap(...q[0]); await p.waitForTimeout(200); await p.touchscreen.tap(...q[1]); await p.waitForTimeout(300); ok('タップで進軍', await p.evaluate(() => WARDBG.W.sent[1] > 0));
-    if (await p.$('.wcard')) { await tap('.wcard'); ok('札', await p.evaluate(() => !!document.querySelector('.wcard.on'))); await tap('.wcard'); }
+    if (await p.$('.wcard')) { await p.evaluate(() => { WARDBG.W.cd[1] = 0; }); await p.waitForTimeout(100); await tap('.wcard'); ok('札', await p.evaluate(() => !!document.querySelector('.wcard.on'))); await tap('.wcard'); }
     await tap('#quit'); ok('にげる?', await p.isVisible('#askN')); const t1 = await p.evaluate(() => WARDBG.W.T); await p.waitForTimeout(500); ok('とまる', t1 === await p.evaluate(() => WARDBG.W.T)); await tap('#askN');
     // うらに まわって もどっても つづく(そのあいだ 時間は すすまない)
     const hid = v => p.evaluate(v => Object.defineProperty(document, 'hidden', { value: v, configurable: true }), v), WT = () => p.evaluate(() => WARDBG.W.T);

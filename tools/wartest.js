@@ -20,7 +20,7 @@ const URL = process.env.URL || 'http://localhost:5431/';
       const st = await p.evaluate(() => { const { W, P } = WARDBG, r = document.querySelector('.wcv'); if (!r || W.over) return { over: true, win: W.win, why: W.why, T: W.T }; const b = r.getBoundingClientRect(); let got = null; const s = W.send; W.send = (a, d) => { got = { a, d }; return 0; }; W.aim(1); W.send = s; return { got: got && { a: got.a.slice(0, 3).map(i => [P()[i][0] + b.left, P()[i][1] + b.top]), d: [P()[got.d][0] + b.left, P()[got.d][1] + b.top] } }; });
       if (st.over) { res = `${st.win ? '勝ち' : 'まけ'}(${st.why} ${Math.round(st.T)}秒)`; break; }
       if (st.got) for (const a of st.got.a) { await drag([a, st.got.d]); acts++; }
-      if (t === 4 && await p.isVisible('.wcard:not([disabled])')) { await p.tap('.wcard'); await p.waitForTimeout(250); await p.screenshot({ path: `shots/war-${c}-${w}-card.png` }); }
+      if (t === 4 && await p.isVisible('.wcard:not([disabled])') && await p.evaluate(() => { WARDBG.W.cd[1] = 0; return true; })) { await p.tap('.wcard'); await p.waitForTimeout(250); await p.screenshot({ path: `shots/war-${c}-${w}-card.png` }); }
       await p.waitForTimeout(t === 7 ? 250 : 1000); if (t === 7) await p.screenshot({ path: `shots/war-${c}-${w}-mid.png` });
     }
     if (full) { await p.waitForTimeout(500); await p.screenshot({ path: `shots/war-${c}-${w}-end.png` }); await p.waitForSelector('#askY', { timeout: 8000 }).catch(() => { res += ' けっか画面 NG'; }); await p.waitForTimeout(400); await p.screenshot({ path: `shots/war-${c}-${w}-result.png` }); }

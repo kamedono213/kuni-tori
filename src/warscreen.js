@@ -24,7 +24,7 @@ function battleScreen(opt) {
   show(`<div class="wtop"><button class="btn sm" id="quit" data-noconfirm>にげる</button>${flagImg(opt.me, 'bfl')}<div class="wbar"><i id="wbL" style="background:${col.main}"></i><b id="wbn"></b></div>${flagImg(opt.foe, 'bfl')}<b class="wtm">⏱️<span id="wtm">${WAR.TMAX}</span></b></div>
     <div class="whint" id="whint"></div>
     <div class="wstage" id="stage"><canvas class="wcv"></canvas><div class="wbig" id="wbig" hidden></div></div>
-    <div class="wfoot">${cards.map((t, i) => `<button class="wcard" data-i="${i}" data-noconfirm><img src="${unitPic(t, opt.myCol)}" alt=""><b>${UNITS[t].name}</b><small>${CARD[t].say}</small></button>`).join('') || '<p class="wnone">🎴 札は まだ ない。ぐんびで 戦車を 買うと つかえるよ</p>'}</div>`, 'is-war');
+    <div class="wfoot">${cards.map((t, i) => `<button class="wcard" data-i="${i}" data-noconfirm><img src="${unitPic(t, opt.myCol)}" alt=""><b>${UNITS[t].name}</b><small>${CARD[t].say}</small><i class="wcd" hidden></i></button>`).join('') || '<p class="wnone">🎴 札は まだ ない。ぐんびで 戦車を 買うと つかえるよ</p>'}</div>`, 'is-war');
   const box = $('#stage'), cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
   let vw = 0, vh = 0, dpr = 1, P = [], R = 22, land = null, cells = [], LA = null, LB = null, wave = null, paused = false, shake = 0, over = 0, sent = false, armed = -1, everSent = false, hintKey = '', whole = null, compact = false;
   const fx = [], used = [], own = N.map(n => n.own);
@@ -96,7 +96,13 @@ function battleScreen(opt) {
         fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: e.own === 1 ? col.main : FOE });
         if (e.own === 1) { puff(q[0], q[1], 14, '#ffe27a'); word(q[0], q[1] - R - 16, 'とった!', '#ffe27a'); shake = 0.25; SE.play('star'); }
         else if (e.prev === 1) { word(q[0], q[1] - R - 16, 'とられた', '#cfd8ff'); shake = 0.25; SE.play('ng'); }
-      } else if (e.k === 'art') { puff(q[0], q[1], 22, '#ff8a3a'); word(q[0], q[1] - R - 14, '💥-' + e.n, '#fff'); shake = 0.35; BSE.boom(true); }
+        if (N[e.i].sp && e.own === 1) { const s = SPOT[N[e.i].sp]; say(`${s.icon} ${s.name}を とった! ${s.say}`); }
+      } else if (e.k === 'gun') { const b = P[e.to]; fx.push({ k: 'b', x: q[0], y: q[1] - R * 0.6, x2: b[0], y2: b[1], t: 0, T: 0.45, c: e.own === 1 ? col.main : FOE }); }
+      else if (e.k === 'medic') { word(q[0], q[1] - R - 14, '＋' + e.n, '#9dffb0'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: '#39c46a' }); SE.play('ok'); }
+      else if (e.k === 'fort') { word(q[0], q[1] - R - 14, '🛡️ とりで!', '#fff'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: SPOT.fort.col }); SE.play('star'); }
+      else if (e.k === 'sup') { N.forEach((n, i) => { if (n.own === e.own) fx.push({ k: 'r', x: P[i][0], y: P[i][1], t: 0, T: 0.8, c: '#39c46a' }); }); say('補給車: 自分の 街の 兵が はやく ふえる!'); SE.play('star'); }
+      else if (e.k === 'mis') { SE.play('ng'); word(q[0], q[1] - R - 16, '🚀 くるぞ', '#fff'); }
+      else if (e.k === 'art') { puff(q[0], q[1], 22, '#ff8a3a'); word(q[0], q[1] - R - 14, '💥-' + e.n, '#fff'); shake = 0.35; BSE.boom(true); }
       else if (e.k === 'go' && e.own === 1) { SE.play('select'); everSent = true; }
       else if (e.k === 'end') finish(e);
     }
@@ -114,16 +120,19 @@ function battleScreen(opt) {
   let drag = null, sel = -1;
   const at = (x, y, pad) => { let b = -1, bd = R + pad; P.forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; b = i; } }); return b; };
   const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const kind = () => armed >= 0 ? cards[armed] : '';
+  const kind = () => armed >= 0 ? cards[armed] : '', tg = () => armed >= 0 ? CARD[cards[armed]].tg : '';
   const spend = () => { used.push(armed); armed = -1; cardsUI(); };
   const order = (src, dst) => {
-    const k = kind() === 'art' ? '' : kind(), s = src.filter(i => i !== dst && N[i].own === 1);
+    const k = tg() === 'send' ? kind() : '', s = src.filter(i => i !== dst && N[i].own === 1);
     if (W.send(s, dst, 1, k)) { if (k) spend(); return; }
     SE.play('ng'); say(s.some(i => N[i].t < 2) ? '兵が 足りない。すこし まとう' : 'そこへは まだ 行けない。となりの 街から じゅんばんに');
   };
   cv.addEventListener('pointerdown', e => {
     if (W.over || paused || drag) return; const [x, y] = pos(e), i = at(x, y, 16);
-    if (kind() === 'art') { if (i >= 0 && N[i].own !== 1) { W.art(i); spend(); } else if (i >= 0) { SE.play('ng'); say('大砲は てきの 街か 白い 街に うつ'); } return; }
+    if (tg() === 'foe' || tg() === 'own') {
+      if (i < 0) return; if (W.card(kind(), 1, i)) { spend(); return; }
+      SE.play('ng'); say(tg() === 'foe' ? 'てきの 街か 白い 街を えらんでね' : N[i].own === 1 ? 'そこは もう とりでに なっている' : '自分の 色の 街を えらんでね'); return;
+    }
     if (i < 0) { sel = -1; return; }
     if (sel >= 0 && sel !== i && N[sel].own === 1) { order([sel], i); sel = -1; return; }
     if (N[i].own !== 1) { SE.play('ng'); say('自分の 色の 街から なぞってね'); return; }
@@ -146,8 +155,10 @@ function battleScreen(opt) {
   cv.addEventListener('pointerup', e => up(e, false)); cv.addEventListener('pointercancel', e => up(e, true));
   // ---- 札
   const cbs = [...app().querySelectorAll('.wcard')];
-  function cardsUI() { cbs.forEach((b, i) => { b.classList.toggle('on', armed === i); b.disabled = used.includes(i); }); }
-  cbs.forEach((b, i) => { b.onclick = () => { if (W.over || used.includes(i)) return; armed = armed === i ? -1 : i; sel = -1; sayT = 0; SE.play('ok'); cardsUI(); }; });
+  function cardsUI() { cbs.forEach((b, i) => { b.classList.toggle('on', armed === i); b.disabled = used.includes(i); }); cdKey = -1; }
+  let cdKey = -1; // つぎの 札を つかえるまでの びょう
+  function cdUI() { const s = W.over ? 0 : Math.max(0, Math.ceil(W.cd[1])); if (s === cdKey) return; if (!s && cdKey > 0 && used.length < cards.length) SE.play('select'); cdKey = s; cbs.forEach((b, i) => { const e = b.querySelector('.wcd'); e.hidden = !s || used.includes(i); e.textContent = s; }); }
+  cbs.forEach((b, i) => { b.onclick = () => { if (W.over || used.includes(i)) return; if (W.cd[1] > 0) { SE.play('ng'); say(`札は あと ${Math.ceil(W.cd[1])}びょうで つかえる`); return; } if (CARD[cards[i]].tg === 'now') { if (W.card(cards[i], 1)) { armed = i; spend(); } return; } armed = armed === i ? -1 : i; sel = -1; sayT = 0; SE.play('ok'); cardsUI(); }; });
   $('#quit').onclick = async () => {
     if (W.over || paused) return; paused = true;
     const y = await ask('<b>にげる?</b><p class="kn">兵は みんな もどってくるよ</p>', 'にげる', 'たたかう'); paused = false;
@@ -156,8 +167,9 @@ function battleScreen(opt) {
   let sayT = 0; const say = t => { $('#whint').textContent = hintKey = t; sayT = 2; };
   function hint() {
     if (sayT > 0) return;
+    const spt = N.filter(n => n.sp && n.own !== 1), sn = spt.length && SPOT[spt[Math.floor(W.T / 4) % spt.length].sp];
     const t = armed >= 0 ? CARD[cards[armed]].how : sel >= 0 ? 'つぎに 行き先の 街を タップ' : !everSent ? '👆 光る 街から となりの 街へ ゆびで なぞろう'
-      : W.T > WAR.RUSH ? '🔥 ラストスパート! せめる 力が どんどん 上がる' : defend ? '🏰 首都を まもって、てきの 🚩きちを とろう' : W.T < 14 ? '数字より 多い 兵が 着くと 街が とれる' : '🏰 てきの 首都を とれば 勝ち!';
+      : W.T > WAR.RUSH ? '🔥 ラストスパート! せめる 力が どんどん 上がる' : defend ? '🏰 首都を まもって、てきの 🚩きちを とろう' : W.T < 14 ? '数字より 多い 兵が 着くと 街が とれる' : W.T < 26 && sn ? `${sn.icon} ${sn.name}を とると、${sn.say}` : '🏰 てきの 首都を とれば 勝ち!';
     if (t !== hintKey) $('#whint').textContent = hintKey = t;
   }
   SE.play('start');
@@ -165,7 +177,7 @@ function battleScreen(opt) {
   loadFlags([opt.me, opt.foe]).then(() => { if (LB) paint(LB); });
   const stop = loop((dt, T) => {
     if (!paused && !W.over && !document.hidden) { W.enemy(dt); W.step(dt); }
-    if (P.length) events(); sayT -= dt; hint(); if (shake > 0) shake -= dt; if (P.length) draw(T, dt);
+    if (P.length) events(); sayT -= dt; hint(); cdUI(); if (shake > 0) shake -= dt; if (P.length) draw(T, dt);
     const a = W.sum(1), b = W.sum(2); $('#wbL').style.width = a / Math.max(1, a + b) * 100 + '%'; $('#wbn').textContent = `${Math.round(a)} ⚔️ ${Math.round(b)}`; $('#wtm').textContent = Math.max(0, Math.ceil(WAR.TMAX - W.T));
     if (!over || sent) return; over += dt; if (over < 2.6) return; sent = true;
     // たおれた 兵の わりあいだけ 軍も へる(自分は 歩兵だけ・少し)。勝ったら てきの ほりょが ふえる
@@ -191,7 +203,7 @@ function battleScreen(opt) {
     roads(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tgt = drag && drag.moved ? drag.over : -1;
     if (drag && drag.moved) { const q = tgt >= 0 ? P[tgt] : [drag.x, drag.y]; for (const i of drag.src) if (i !== tgt) { ctx.lineWidth = 9; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = col.main; ctx.stroke(); } }
-    N.forEach((n, i) => label(n, P[i])); for (const g of W.G) march(g, T); N.forEach((n, i) => city(n, i, T, tgt)); for (const g of W.G) tagOf(g);
+    N.forEach((n, i) => label(n, P[i])); for (const g of W.G) march(g, T); N.forEach((n, i) => city(n, i, T, tgt)); for (const g of W.G) tagOf(g); for (const m of W.M) missile(m, T);
     if (!everSent && !drag && W.T > 0.6) demo(T);
     effects(dt);
   }
@@ -203,12 +215,18 @@ function battleScreen(opt) {
   const radius = n => R * (n.s === 3 ? 1.12 : n.s === 2 ? 1 : 0.9);
   function city(n, i, T, tgt) {
     const q = P[i], big = n.cap || n.base, r = radius(n), pulse = 0.5 + 0.5 * Math.sin(T * 5), jx = n.hit > 0 && !W.over ? (Math.random() - 0.5) * 5 : 0;
-    const pick = drag && drag.src.includes(i) || sel === i, aim = tgt === i && !(drag.src.length === 1 && drag.src[0] === i), artT = kind() === 'art' && n.own !== 1, first = !everSent && n.own === 1;
+    const pick = drag && drag.src.includes(i) || sel === i, aim = tgt === i && !(drag.src.length === 1 && drag.src[0] === i), artT = tg() === 'foe' && n.own !== 1, ownT = tg() === 'own' && n.own === 1 && !(kind() === 'eng' && n.fort), flyT = n.own !== 1 && (kind() === 'heli' && tgt < 0 || (drag && N[drag.src[0]].sp === 'air' || sel >= 0 && N[sel].sp === 'air')), first = !everSent && n.own === 1;
+    if (flyT && !aim) { ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,255,255,${0.4 + pulse * 0.6})`; ctx.beginPath(); ctx.arc(q[0], q[1], r + 6 + pulse * 3, 0, 7); ctx.stroke(); }
+    if (ownT) dot(q[0], q[1], r + 8 + pulse * 4, `rgba(70,220,120,${0.45 + pulse * 0.45})`);
     if (aim || artT) dot(q[0], q[1], r + 8 + pulse * 4, `rgba(255,80,50,${0.35 + pulse * 0.35})`); else if (pick || first) dot(q[0], q[1], r + 8 + pulse * 4, `rgba(255,226,90,${0.45 + pulse * 0.45})`);
-    const x = q[0] + jx; dot(x, q[1] + 3, r + 2, 'rgba(0,0,0,.28)'); dot(x, q[1], r + (big ? 3.5 : 2), big ? '#ffd23e' : '#fff'); dot(x, q[1], r, n.own === 1 ? col.main : n.own === 2 ? FOE : '#fffdf2');
+    const x = q[0] + jx, sp = n.sp ? SPOT[n.sp] : n.fort ? SPOT.fort : null;
+    if (W.boost[n.own] > 0 && n.own) { ctx.lineWidth = 3; ctx.strokeStyle = '#39e07a'; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 20; ctx.beginPath(); ctx.arc(x, q[1], r + 8, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    dot(x, q[1] + 3, r + 2, 'rgba(0,0,0,.28)'); dot(x, q[1], r + (big ? 3.5 : sp ? 5 : 2), big ? '#ffd23e' : sp ? sp.col : '#fff'); dot(x, q[1], r, n.own === 1 ? col.main : n.own === 2 ? FOE : '#fffdf2');
     if (n.hit > 0) dot(x, q[1], r, `rgba(255,255,255,${n.hit * 0.5})`);
     ctx.font = `900 ${r * 1.12}px ${FN}`; ctx.fillStyle = n.own ? '#fff' : '#3c3a33'; ctx.fillText(String(Math.max(0, Math.round(n.t))), x, q[1] + r * 0.06);
     if (big) { ctx.font = `${Math.max(16, r * 0.95)}px sans-serif`; ctx.fillText(n.cap ? '🏰' : '🚩', q[0] + r * 0.95, q[1] - r * 0.8); }
+    const ic = []; if (n.sp) ic.push(SPOT[n.sp]); if (n.fort && n.sp !== 'fort') ic.push(SPOT.fort);
+    ic.forEach((s, k) => { const bx = q[0] - r * 0.95 + k * r * 1.9 * (big ? 0 : 1), by = q[1] - r * 0.85 + (big ? k : 0), br = Math.max(11, r * 0.62); dot(bx, by + 1.5, br + 2, 'rgba(0,0,0,.3)'); dot(bx, by, br + 2, s.col); dot(bx, by, br, '#fff'); ctx.font = `${br * 1.25}px sans-serif`; ctx.fillText(s.icon, bx, by + 1); });
   }
   function label(n, q) { // 街の 名前(漢字には よみがなを 上に)
     if (compact) { const s = (n.rd || n.n).split('・')[0]; ctx.font = `900 10px ${FN}`; const w = ctx.measureText(s).width; txt(s, clamp(q[0], w / 2 + 2, vw - w / 2 - 2), q[1] + radius(n) + 8, 10, '#222'); return; }
@@ -220,22 +238,27 @@ function battleScreen(opt) {
     const ia = g.path[g.leg], ib = g.path[g.leg + 1], a = P[ia], b = P[ib], p = Math.min(1, g.p), x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p;
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, dir = ux >= 0 ? 1 : -1, key = g.own === 1 ? colKey(col) : 'enemy', tag = g.own === 1 ? col.main : FOE;
     const sea = W.E.some(e => e.sea && (e.a === ia && e.b === ib || e.a === ib && e.b === ia));
-    if (g.kind === 'heli') { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y + 10, 18, 5, 0, 0, 7); ctx.fill(); drawSpr(ctx, 'heli', key, x, y - 16 + Math.sin(T * 8) * 2, 0.8, dir, 0, 1, true); }
+    if (g.fly) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y + 10, 18, 5, 0, 0, 7); ctx.fill(); drawSpr(ctx, g.kind === 'heli' ? 'heli' : 'trans', key, x, y - 16 + Math.sin(T * 8) * 2, 0.8, dir, 0, 1, true); }
     else if (sea) drawSpr(ctx, 'ship', key, x, y + 10 + Math.sin(T * 4) * 1.5, 0.7, dir);
     else {
       const k = Math.min(6, Math.max(1, Math.ceil(g.n / 4)));
       for (let i = k - 1; i >= 0; i--) {
         const bk = 10 * Math.floor(i / 2) + (g.kind === 'tank' ? 26 : 0), sd = k > 1 ? (i % 2 ? 6 : -6) : 0, qx = x - ux * bk - uy * sd, qy = y - uy * bk + ux * sd;
-        ctx.fillStyle = tag + '99'; ctx.beginPath(); ctx.ellipse(qx, qy + 8, 8, 3, 0, 0, 7); ctx.fill(); drawSpr(ctx, 'inf', key, qx, qy + 9 - Math.abs(Math.sin(T * 10 + i)) * 2.5, 0.5, dir);
+        ctx.fillStyle = tag + '99'; ctx.beginPath(); ctx.ellipse(qx, qy + 8, 8, 3, 0, 0, 7); ctx.fill(); drawSpr(ctx, g.kind === 'horse' ? 'horse' : 'inf', key, qx, qy + 9 - Math.abs(Math.sin(T * (g.kind === 'horse' ? 16 : 10) + i)) * 2.5, 0.5, dir);
       }
       if (g.kind === 'tank') drawSpr(ctx, 'tank', key, x, y + 12, 0.75, dir);
     }
   }
   function tagOf(g) { // 兵の 数の ふだ(街の 数字に かぶる 間は 出さない)
     const a = P[g.path[g.leg]], b = P[g.path[g.leg + 1]], p = Math.min(1, g.p), x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p, tag = g.own === 1 ? col.main : FOE;
-    if (g.kind !== 'heli' && P.some(q => Math.hypot(q[0] - x, q[1] - y + 24) < R + 8)) return;
-    const s = String(Math.max(1, Math.round(g.n))), by = y - (g.kind === 'heli' ? 40 : 28); ctx.font = `900 14px ${FN}`; const w = ctx.measureText(s).width + 10;
+    if (!g.fly && P.some(q => Math.hypot(q[0] - x, q[1] - y + 24) < R + 8)) return;
+    const s = String(Math.max(1, Math.round(g.n))), by = y - (g.fly ? 40 : 28); ctx.font = `900 14px ${FN}`; const w = ctx.measureText(s).width + 10;
     ctx.fillStyle = tag; roundRect(ctx, x - w / 2, by - 9, w, 18, 8); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(s, x, by + 1);
+  }
+  function missile(m, T) { // ねらわれた 街: しるしと のこりの びょう。さいごに 上から おちる
+    const q = P[m.i], r = R + 12 + Math.sin(T * 12) * 2; ctx.lineWidth = 4; ctx.strokeStyle = '#ff3b2f'; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.stroke();
+    for (let a = 0; a < 4; a++) { const c = Math.cos(a * Math.PI / 2), s = Math.sin(a * Math.PI / 2); ctx.beginPath(); ctx.moveTo(q[0] + c * (r - 6), q[1] + s * (r - 6)); ctx.lineTo(q[0] + c * (r + 8), q[1] + s * (r + 8)); ctx.stroke(); }
+    if (m.t > 0.7) txt(String(Math.ceil(m.t)), q[0], q[1] - r - 12, 20, '#ff3b2f', '#fff', 5); else drawSpr(ctx, 'missile', m.own === 1 ? colKey(col) : 'enemy', q[0], q[1] - m.t * 320, 1, 1, Math.PI / 2, 1, true);
   }
   function demo(T) { // はじめの お手本: 指が 動く
     const s = N.find(n => n.own === 1), m = s && s.nb.map(k => N[k]).filter(n => !n.own).sort((a, b) => a.t - b.t)[0]; if (!m) return;
@@ -245,6 +268,7 @@ function battleScreen(opt) {
     for (const f of fx) {
       f.t += dt; const p = f.t / f.T; if (p >= 1) continue;
       if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; ctx.globalAlpha = 1 - p; dot(f.x, f.y, 3.5 * (1 - p * 0.5), f.c); }
+      else if (f.k === 'b') { dot(f.x + (f.x2 - f.x) * p, f.y + (f.y2 - f.y) * p - Math.sin(p * Math.PI) * 22, 5, '#fff'); dot(f.x + (f.x2 - f.x) * p, f.y + (f.y2 - f.y) * p - Math.sin(p * Math.PI) * 22, 3.5, f.c); }
       else if (f.k === 'r') { ctx.globalAlpha = 1 - p; ctx.lineWidth = 8 * (1 - p) + 1; ctx.strokeStyle = f.c; ctx.beginPath(); ctx.arc(f.x, f.y, R + p * 60, 0, 7); ctx.stroke(); }
       else { ctx.globalAlpha = Math.min(1, (1 - p) * 2); txt(f.s, clamp(f.x, 40, vw - 40), f.y - p * 18, 17, f.c, '#22252c', 5); }
     }

@@ -14,7 +14,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver3.1</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver3.2</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -34,7 +34,8 @@ function howTo() {
     <li><b>黄色く 光る 国</b>を せめられる。海の 国からは 🚢 船でも 行ける。</li>
     <li>バトルは「街とり」。<b>自分の 街から となりの 街へ ゆびで なぞる</b>と、兵の 半分が 進む。</li>
     <li>街の 数字より 多い 兵が 着くと、街が 自分の 国旗に かわる。🏰 <b>首都を とったら 勝ち!</b></li>
-    <li>戦車・大砲・ヘリは、バトルで 1回ずつ 使う「札」。ぐんびで 買おう(4まいまで)。</li>
+    <li>🏭 <b>工場</b>は 兵が はやく ふえる。🛡️ <b>とりで</b>は となりの てきを うつ。✈️ <b>空港</b>は どの 街へも とべる。</li>
+    <li>戦車や 大砲は、バトルで 1回ずつ 使う「札」。4まい えらんで もっていこう。</li>
     <li>ぜんぶの 国を とったら 世界統一!</li>
     <li>📱 iPhoneは、共有ボタンの「ホーム画面に 追加」から ひらくと 画面いっぱいに なるよ。</li></ol>`, 'わかった', '');
 }
@@ -142,27 +143,28 @@ function shopScreen(target) {
   const g = G(), hi = target ? attackable() : null, via = target ? hi.get(target) : null;
   const f = target ? foeOf(target) : null;
   const draw = () => {
-    const od = f ? oddsOf(f.V, f.tier) : null;
+    const od = f ? oddsOf(f.V, f.tier) : null, hand = cardsNow();
     show(`<div class="phead"><button id="back" class="btn sm" data-noconfirm>← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
       <div class="shop ${target ? 'two' : ''}">
       ${target ? `<div class="vs">
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}<p class="tip">💡 兵の 数より 送りかた。🏰 首都を とったら 勝ち!</p>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${spotsOf(target).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p><div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b></button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}
-      <div class="units"><p class="dkh">🎴 バトルに もっていく 札 <b>${cardsNow().length}</b>/4まい</p>${['tank', 'art', 'heli', 'inf'].map(t => unitRow(t)).join('')}${UT.filter(t => !BUY.includes(t) && g.army[t]).map(t => unitRow(t)).join('')}</div>
+      <div class="units"><p class="dkh">🎴 もっていく 札 <b>${hand.length}</b>/4まい <small>(つぎも 同じ 組)</small></p>${BUY.map(t => unitRow(t)).join('')}${UT.filter(t => !BUY.includes(t) && g.army[t]).map(t => unitRow(t)).join('')}</div>
       </div>`, 'is-page shopp');
     $('#back').onclick = () => mapScreen(null, target);
     app().querySelectorAll('.buy').forEach(b => b.onclick = () => { if (buy(b.dataset.t, +b.dataset.n)) { SE.play('ok'); draw(); } });
     app().querySelectorAll('.up').forEach(b => b.onclick = () => { if (upgrade(b.dataset.t)) { SE.play('star'); draw(); } });
     app().querySelectorAll('.ck').forEach(b => b.onclick = () => {
       const t = b.dataset.t; g.cards = cardsNow(); g.cardSet = true;
-      if (b.dataset.d === '1') { if (g.cards.length >= 4) { toast('札は 4まいまで。どれかを へらしてね'); return; } g.cards.push(t); } else { const i = g.cards.lastIndexOf(t); if (i >= 0) g.cards.splice(i, 1); }
+      if (b.dataset.d === '1') { if (g.cards.length >= 4) { toast('札は 4まいまで。いらない 札の －を おしてね'); return; } g.cards.push(t); } else { const i = g.cards.lastIndexOf(t); if (i >= 0) g.cards.splice(i, 1); }
       save(); SE.play('select'); draw();
     });
+    app().querySelectorAll('.hs[data-i]').forEach(b => b.onclick = () => { g.cards = cardsNow(); g.cardSet = true; g.cards.splice(+b.dataset.i, 1); save(); SE.play('select'); draw(); });
     if (target) {
       $('#fight').onclick = () => fight(target, f, via === 'sea');
       const sr = $('#sur'); if (sr) sr.onclick = () => { const out = applyResult(target, f, { win: true, surrender: true, sea: via === 'sea', deadL: {}, deadR: {} }, false); resultModal(out, target, f); };
@@ -171,12 +173,12 @@ function shopScreen(target) {
   SPRITES_READY.then(draw);
 }
 
-// ぐんびの 1行(やとえない ものは 🔒 と 条件)。戦車・大砲・ヘリは 札の まい数も えらぶ
+// ぐんびの 1行(やとえない ものは 🔒 と 条件)。札は もっていく まい数も えらぶ
 function unitRow(t) {
   const g = G(), u = UNITS[t], lv = g.lv[t], uc = upCost(t, lv), can = BUY.includes(t), cd = CARDS.includes(t), ul = !can || unlocked(t);
   const pic = `<img class="upic" src="${unitPic(t, ul ? g.color : 'enemy')}" alt="">`;
   if (!ul) return `<div class="urow lock">${pic}<div class="uinfo"><b>🔒 ${u.name}</b><small>${unlockText(t)}と やとえる</small></div></div>`;
-  const info = `<div class="uinfo"><b>${u.name} <span class="cnt">×${fmt(g.army[t])}</span>${can ? ` <span class="lv">Lv${lv}</span>` : ''}</b><small>${can || t === 'elite' ? u.note : 'いまは 始めの 兵を 少し ふやす'}</small></div>`;
+  const info = `<div class="uinfo"><b>${u.name} <span class="cnt">×${fmt(g.army[t])}</span>${can ? ` <span class="lv">Lv${lv}</span>` : ''}</b><small class="${cd ? 'cn' : ''}">${cd ? CARD[t].say : can || t === 'elite' ? u.note : 'いまは 始めの 兵を 少し ふやす'}</small></div>`;
   if (!can) return `<div class="urow">${pic}${info}</div>`;
   const n = cd ? cardsNow().filter(x => x === t).length : 0;
   const ck = cd ? `<div class="cks"><button class="btn sm ck" data-t="${t}" data-d="-1" data-noconfirm ${n ? '' : 'disabled'}>－</button><b>🎴${n}</b><button class="btn sm ck" data-t="${t}" data-d="1" data-noconfirm ${n < (g.army[t] || 0) ? '' : 'disabled'}>＋</button></div>` : `<button class="btn sm buy" data-t="${t}" data-n="10" ${g.coins < u.cost * 10 ? 'disabled' : ''}>+10<small>🪙${u.cost * 10}</small></button>`;

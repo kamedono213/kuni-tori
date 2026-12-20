@@ -67,14 +67,14 @@ for (const row of ctx.COUNTRIES) {
   const grid = []; for (let x = 20; x < w; x += 22) for (let y = 20; y < h; y += 22) if (landAt([x, y])) grid.push([x, y]);
   const minD = p => Math.min(...pts.map(q => sdist(p, q.p)));
   const inside = p => p[0] > -5 && p[1] > -5 && p[0] < w + 5 && p[1] < h + 5;
-  const nm = (p, kinds) => kinds[0]; // 名前は みじかく(みなと・とりで・しま)
+  const nm = (p, kinds) => kinds[0]; // 名前は みじかく(みなと・むら・しま)
   for (const lim of [58, 50, 44]) {
     while (pts.length < want) {
       const cand = cities.filter(p => inside(p.p) && minD(p.p) >= lim).map(p => ({ p, v: Math.min(minD(p.p), 105) * Math.pow(p.pop, 0.17) })).sort((a, b) => b.v - a.v)[0];
       if (!cand) break; pts.push({ p: cand.p.p, n: cand.p.n, s: sz(cand.p) });
     }
-    if (lim === 58) { // 都市が 足りない 国: 陸の 上の あいて いる 所に とりで・みなと
-      while (pts.length < want) { const g = grid.map(p => ({ p, v: minD(p) - Math.max(0, 30 - coastD(p)) })).filter(o => minD(o.p) >= lim).sort((a, b) => b.v - a.v)[0]; if (!g) break; pts.push({ p: g.p, n: nm(g.p, coastD(g.p) < 70 && row[7] ? ['みなと', 'とうだい', 'はま'] : ['とりで', 'みはりだい', 'むら']), s: 1 }); }
+    if (lim === 58) { // 都市が 足りない 国: 陸の 上の あいて いる 所に むら・みなと
+      while (pts.length < want) { const g = grid.map(p => ({ p, v: minD(p) - Math.max(0, 30 - coastD(p)) })).filter(o => minD(o.p) >= lim).sort((a, b) => b.v - a.v)[0]; if (!g) break; pts.push({ p: g.p, n: nm(g.p, coastD(g.p) < 70 && row[7] ? ['みなと', 'とうだい', 'はま'] : ['むら', 'みはりだい', 'むら']), s: 1 }); }
     }
     if (pts.length >= Math.min(want, 4)) break;
   }

@@ -11,12 +11,12 @@ const URL = process.env.URL || 'http://localhost:5431/';
     const I = Object.assign({ top: 0, bottom: 0, left: 0, right: 0 }, ins);
     const scr = {
       title: () => titleScreen(), setup: () => setupScreen(),
-      pick: () => { setupScreen(); [...document.querySelectorAll('button')].find(x => x.classList.contains('main')).click(); },
+      pick: () => setupScreen(), // 出てから 「国を えらぶ」を 押す
       map: () => { S.g = newGame('pt', 'red', 1, 'normal'); S.g.army = { inf: 30, tank: 2, art: 1, heli: 1 }; fixG(S.g); save(); mapScreen(); },
       shop: () => shopScreen(), war: () => fight('jp', foeOf('jp'), false) };
     for (const k in scr) {
-      await p.evaluate(`(${scr[k]})()`); await p.waitForTimeout(900);
-      if (k === 'pick' || k === 'map') for (const [fx, fy] of [[.5,.5],[.4,.5],[.6,.45],[.5,.42],[.35,.45],[.7,.5],[.45,.6],[.55,.55],[.3,.55],[.6,.6]]) { if (await p.isVisible('#card')) break; await p.touchscreen.tap(w * fx, h * fy); await p.waitForTimeout(350); }
+      await p.evaluate(`(${scr[k]})()`); if (k === 'pick') { await p.waitForSelector('#go'); await p.evaluate(() => document.querySelector('#go').click()); await p.waitForSelector('.mapcv'); } await p.waitForTimeout(900);
+      if (k === 'pick' || k === 'map') for (const [fx, fy] of [[.5,.5],[.4,.5],[.6,.45],...[.3,.38,.46,.54,.62,.7].flatMap(y => [.15,.3,.45,.6,.75].map(x => [x, y]))]) { if (await p.isVisible('#card')) break; await p.touchscreen.tap(w * fx, h * fy); await p.waitForTimeout(350); }
       const r = await p.evaluate(({ I, k }) => {
         const fixed = ['pick', 'map', 'war'].includes(k), pad = parseFloat(getComputedStyle(document.documentElement).paddingTop);
         const bad = [...document.querySelectorAll('#app button, #app .card, .mapbox, .wstage')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < I.left - 1 || r.right > innerWidth - I.right + 1 || (fixed && (r.top < I.top - 1 || r.bottom > innerHeight - I.bottom + 1))); }).map(e => e.id || e.className);

@@ -6,7 +6,7 @@ vm.runInContext(`
 save = () => {};
 function fightSim(c, f, pol) {
   const g = G(), W = makeWar(warSetup(c, f, false)), cards = cardsNow(); let nx = 1;
-  while (!W.over) { W.enemy(0.05); nx -= 0.05; if (nx <= 0) { nx = 1.6; if (pol === 'aim') { if (W.T > 12 && cards.includes('art')) { const t = W.N.filter(n => n.own === 2).sort((a, b) => b.t - a.t)[0]; if (t) { W.art(t.i); cards.splice(cards.indexOf('art'), 1); } } W.aim(1); } else W.random(1); } W.step(0.05); W.ev.length = 0; }
+  while (!W.over) { W.enemy(0.05); nx -= 0.05; if (nx <= 0) { nx = 1.6; if (pol === 'aim') { const i = cards.findIndex(k => W.think(k, 1)); if (i >= 0) cards.splice(i, 1); else W.aim(1, { w: 1 }); } else W.random(1); } W.step(0.05); W.ev.length = 0; }
   const a = W.sum(1), b = W.sum(2), lr = W.lost[1] / (W.lost[1] + a + 1), kr = W.lost[2] / (W.lost[2] + b + 1), dL = {}, dR = {};
   for (const t of ['inf', 'elite']) dL[t] = Math.round((g.army[t] || 0) * 0.3 * lr); for (const t of UT) dR[t] = Math.round((f.army[t] || 0) * (W.win ? 0.85 : 0.7 * kr));
   return { win: W.win, deadL: dL, deadR: dR, t: W.T };
