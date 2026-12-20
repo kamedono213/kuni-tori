@@ -459,54 +459,64 @@ const BSE = (() => {
   };
 })();
 
-// 歩兵(横向き)。dir=1 で 右向き。col = { main, dark, light }
+// 兵・戦車・大砲・ヘリ・船の 絵は「いらすとや」の 素材(https://www.irasutoya.com/ 規約: 非商用は 無料・加工OK)。
+// 自分の 色(赤・青・緑)と てき(灰色)は、迷彩の 緑の 部分の 色を 変えて 作る
+const SPR_SRC = { inf: { f: 'img/inf.png', face: 1, h: 58 }, tank: { f: 'img/tank.png', face: -1, h: 50 }, art: { f: 'img/art.png', face: -1, h: 46 }, heli: { f: 'img/heli.png', face: -1, h: 48 }, ship: { f: 'img/ship.png', face: -1, h: 44 } };
+const SPR = {}; // SPR[type][色の名前] = canvas
+const SPR_HUE = { red: 2, blue: 218, green: null, enemy: 'khaki', dead: 'gray' };
+function recolor(img, mode) {
+  const H = 160, W = Math.round(img.naturalWidth * H / img.naturalHeight), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+  if (mode === null) return cv;
+  const d = x.getImageData(0, 0, W, H), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue;
+    const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+    if (mode === 'gray') { const v = (0.3 * r + 0.59 * g + 0.11 * b) * 200; p[i] = p[i + 1] = p[i + 2] = v; continue; }
+    if (dd < 0.06) continue;
+    const s = dd / (1 - Math.abs(2 * l - 1) || 1);
+    let h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h *= 60; if (h < 0) h += 360;
+    if (h < 50 || h > 175) continue; // 迷彩の 緑・オリーブ だけ 変える(はだ・まど などは そのまま)
+    let nh, ns = s, nl = l;
+    if (mode === 'khaki') { nh = 38; ns = s * 0.35; } else { nh = (mode + (h - 100) * 0.4 + 360) % 360; ns = Math.min(1, s * 1.7 + 0.3); nl = clamp(l * 1.1, 0.3, 0.6); }
+    const c = (1 - Math.abs(2 * nl - 1)) * ns, X = c * (1 - Math.abs((nh / 60) % 2 - 1)), m = nl - c / 2;
+    const [a, bb, cc] = nh < 60 ? [c, X, 0] : nh < 120 ? [X, c, 0] : nh < 180 ? [0, c, X] : nh < 240 ? [0, X, c] : nh < 300 ? [X, 0, c] : [c, 0, X];
+    p[i] = (a + m) * 255; p[i + 1] = (bb + m) * 255; p[i + 2] = (cc + m) * 255;
+  }
+  x.putImageData(d, 0, 0); return cv;
+}
+const SPRITES_READY = Promise.all(Object.entries(SPR_SRC).map(([t, s]) => new Promise(res => {
+  const im = new Image(); im.onload = () => { SPR[t] = {}; for (const k in SPR_HUE) SPR[t][k] = recolor(im, SPR_HUE[k]); res(); }; im.onerror = () => res(); im.src = s.f;
+})));
+// 絵を 足もと(x, y)に 置く。dir=1 で 右向き
+function drawSpr(ctx, t, key, x, y, s, dir, rot, alpha, mid) {
+  const im = SPR[t] && SPR[t][key]; if (!im) return 0;
+  const h = SPR_SRC[t].h * s, w = im.width * h / im.height;
+  ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.globalAlpha = alpha == null ? 1 : alpha;
+  ctx.scale(dir * SPR_SRC[t].face, 1); ctx.drawImage(im, -w / 2, mid ? -h / 2 : -h, w, h); ctx.restore();
+  return w;
+}
+const colKey = col => col === ENEMY_COL ? 'enemy' : Object.keys(COLORS).find(k => COLORS[k] === col) || 'red';
+const flash = (ctx, x, y, r) => { ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
 function drawInf(ctx, x, y, s, dir, col, t, fire, dead) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(dir * s, s);
-  if (dead) { ctx.rotate(-Math.min(1.4, dead * 5)); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, dead - 0.6) * 1.5); }
-  const w = dead ? 0 : Math.sin(t * 9 + x) * 2;
-  ctx.fillStyle = '#3d3d3d'; ctx.fillRect(-5, -10, 4, 10 + w * 0.3); ctx.fillRect(1, -10, 4, 10 - w * 0.3); // あし
-  ctx.fillStyle = col.dark; ctx.fillRect(-6, -24, 12, 15); // からだ
-  ctx.fillStyle = '#f1c9a0'; ctx.beginPath(); ctx.arc(1, -29, 5, 0, 7); ctx.fill(); // かお
-  ctx.fillStyle = col.main; ctx.beginPath(); ctx.arc(0, -31, 7, Math.PI, 0); ctx.fill(); ctx.fillRect(-7, -32, 15, 3); // ヘルメット
-  ctx.fillStyle = '#222'; ctx.fillRect(2, -20, 14, 3); ctx.fillRect(2, -20, 4, 6); // じゅう
-  if (fire) { ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.moveTo(16, -22); ctx.lineTo(24, -18.5); ctx.lineTo(16, -15); ctx.fill(); }
-  if (dead > 0.25) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.fillRect(-12, -40, 10, 7); ctx.strokeRect(-12, -40, 10, 7); ctx.fillStyle = '#666'; ctx.fillRect(-13, -40, 1.5, 22); } // しろい はた(こうさん)
-  ctx.restore();
+  const bob = dead ? 0 : Math.abs(Math.sin(t * 8 + x)) * 1.5;
+  const w = drawSpr(ctx, 'inf', colKey(col), x, y - bob, s, dir, dead ? -dir * Math.min(1.3, dead * 4) : 0, dead ? Math.max(0, 1 - Math.max(0, dead - 0.6) * 1.5) : 1);
+  if (fire && w) flash(ctx, x + dir * w * 0.55, y - SPR_SRC.inf.h * s * 0.42, 4);
+  if (dead > 0.25) { ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, dead - 0.6) * 1.5); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.fillRect(x - 14, y - 40, 10, 7); ctx.strokeRect(x - 14, y - 40, 10, 7); ctx.fillStyle = '#666'; ctx.fillRect(x - 15, y - 40, 1.5, 22); ctx.restore(); } // しろい はた(こうさん)
 }
 function drawTank(ctx, x, y, s, dir, col, t, fire, dead) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(dir * s, s);
-  if (dead) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, dead - 0.8) * 1.2);
-  ctx.fillStyle = '#333'; roundRect(ctx, -24, -10, 48, 11, 5); ctx.fill(); // キャタピラ
-  ctx.fillStyle = '#666'; for (let i = -18; i <= 18; i += 9) { ctx.beginPath(); ctx.arc(i + (dead ? 0 : (t * 20) % 9) - 4, -4.5, 3, 0, 7); ctx.fill(); }
-  ctx.fillStyle = dead ? '#555' : col.main; roundRect(ctx, -22, -21, 44, 12, 4); ctx.fill(); // からだ
-  ctx.fillStyle = dead ? '#444' : col.dark; roundRect(ctx, -10, -31, 22, 12, 5); ctx.fill(); // とう
-  ctx.fillRect(10, -28, 22, 4); // ほうしん
-  if (fire) { ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.arc(35, -26, 6, 0, 7); ctx.fill(); }
-  if (dead) { ctx.fillStyle = `rgba(80,80,80,${0.5 * Math.max(0, 1 - dead / 2)})`; ctx.beginPath(); ctx.arc(Math.sin(dead * 3) * 4, -40 - dead * 18, 9 + dead * 6, 0, 7); ctx.fill(); }
-  ctx.restore();
+  const w = drawSpr(ctx, 'tank', dead ? 'dead' : colKey(col), x, y, s, dir, 0, dead ? Math.max(0, 1 - Math.max(0, dead - 0.8) * 1.2) : 1);
+  if (fire && w) flash(ctx, x + dir * w * 0.55, y - SPR_SRC.tank.h * s * 0.72, 6);
+  if (dead) { ctx.fillStyle = `rgba(80,80,80,${0.5 * Math.max(0, 1 - dead / 2)})`; ctx.beginPath(); ctx.arc(x + Math.sin(dead * 3) * 4, y - 40 - dead * 18, 9 + dead * 6, 0, 7); ctx.fill(); }
 }
 function drawArt(ctx, x, y, s, dir, col, t, fire, dead) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(dir * s, s);
-  if (dead) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, dead - 0.6) * 1.5);
-  ctx.save(); ctx.translate(2, -14); ctx.rotate(dead ? 0.3 : -0.45); ctx.fillStyle = dead ? '#555' : col.dark; ctx.fillRect(0, -3, 30, 6); ctx.restore(); // ほうしん
-  ctx.fillStyle = dead ? '#555' : col.main; roundRect(ctx, -12, -20, 22, 10, 3); ctx.fill();
-  ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(-6, -6, 7, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(8, -6, 7, 0, 7); ctx.fill();
-  ctx.fillStyle = '#888'; ctx.beginPath(); ctx.arc(-6, -6, 2.5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(8, -6, 2.5, 0, 7); ctx.fill();
-  if (fire) { ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.arc(30, -29, 7, 0, 7); ctx.fill(); }
-  ctx.restore();
-  if (!dead) drawInf(ctx, x - dir * 18 * s, y, s * 0.85, dir, col, 0, false, 0);
+  const w = drawSpr(ctx, 'art', dead ? 'dead' : colKey(col), x, y, s, dir, 0, dead ? Math.max(0, 1 - Math.max(0, dead - 0.6) * 1.5) : 1);
+  if (fire && w) flash(ctx, x + dir * w * 0.5, y - SPR_SRC.art.h * s * 0.85, 7);
+  if (!dead) drawInf(ctx, x - dir * (w * 0.55 + 6), y, s * 0.8, dir, col, 0, false, 0);
 }
 function drawHeli(ctx, x, y, s, dir, col, t, fire, dead) {
-  ctx.save(); ctx.translate(x, y + (dead ? dead * 120 : Math.sin(t * 3 + x) * 3)); ctx.scale(dir * s, s);
-  if (dead) { ctx.rotate(dead * 2); ctx.globalAlpha = Math.max(0, 1 - dead * 1.2); }
-  ctx.fillStyle = col.dark; ctx.fillRect(-36, -4, 26, 5); ctx.fillRect(-38, -12, 5, 12); // しっぽ
-  ctx.fillStyle = col.main; ctx.beginPath(); ctx.ellipse(0, 0, 18, 10, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#bfe6ff'; ctx.beginPath(); ctx.ellipse(9, -2, 7, 5, 0, 0, 7); ctx.fill(); // まど
-  ctx.fillStyle = '#333'; ctx.fillRect(-2, -14, 3, 5);
-  const r = 26 * Math.abs(Math.cos(t * 30)); ctx.fillRect(-r, -16, r * 2, 2.5); // プロペラ
-  ctx.fillRect(-12, 11, 26, 2); ctx.fillRect(-8, 8, 2, 4); ctx.fillRect(7, 8, 2, 4); // あし
-  if (fire) { ctx.fillStyle = '#ffd54a'; ctx.beginPath(); ctx.arc(20, 5, 4, 0, 7); ctx.fill(); }
-  ctx.restore();
+  const w = drawSpr(ctx, 'heli', colKey(col), x, y + (dead ? dead * 120 : Math.sin(t * 3 + x) * 3), s, dir, dead ? dead * 2 : 0, dead ? Math.max(0, 1 - dead * 1.2) : 1, true);
+  if (fire && w) flash(ctx, x + dir * w * 0.5, y + 6, 4);
 }
 const DRAW = { inf: drawInf, tank: drawTank, art: drawArt, heli: drawHeli };
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -580,12 +590,7 @@ function battleScreen(opt) {
     if (B.end) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 150, 800, 100); ctx.font = '900 56px "M PLUS Rounded 1c",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; const tx = B.end.win ? 'かった!' : 'まけた…'; ctx.strokeText(tx, 400, 200); ctx.fillStyle = B.end.win ? '#ffd84a' : '#cfd8ff'; ctx.fillText(tx, 400, 200); }
   }
 }
-function drawShip(ctx, x, y, T, col) {
-  ctx.save(); ctx.translate(x, y + Math.sin(T * 2 + x) * 3);
-  ctx.fillStyle = col.dark; ctx.beginPath(); ctx.moveTo(-34, -10); ctx.lineTo(38, -10); ctx.lineTo(26, 6); ctx.lineTo(-28, 6); ctx.fill();
-  ctx.fillStyle = '#eee'; ctx.fillRect(-14, -22, 22, 12); ctx.fillStyle = col.main; ctx.fillRect(-4, -32, 6, 10);
-  ctx.restore();
-}
+function drawShip(ctx, x, y, T, col) { drawSpr(ctx, 'ship', colKey(col), x, y + 8 + Math.sin(T * 2 + x) * 3, 1, 1, 0, 1); }
 
 // ---------- 世界地図(キャンバス)。国の 形の 中に 国旗を 入れる。自分の 国は 1つの 大きな 国旗に なり、さかいめの 線が 消える
 const FLAG = {}; // c → { bmp(小さい絵), ar(横/たて), avg(平均の色), big }
@@ -750,8 +755,7 @@ const checkAch = () => {}; // (cloud.js から よばれる。じっせきは �
 const unitPics = {};
 function unitPic(t, color) {
   const k = t + color; if (unitPics[k]) return unitPics[k];
-  const cv = document.createElement('canvas'); cv.width = 120; cv.height = 84; const x = cv.getContext('2d');
-  x.scale(2, 2); DRAW[t](x, t === 'heli' ? 30 : t === 'art' ? 32 : 26, t === 'heli' ? 22 : 38, t === 'inf' ? 1 : 0.9, 1, COLORS[color] || ENEMY_COL, 0, false, 0);
+  const cv = SPR[t] && SPR[t][COLORS[color] ? color : 'enemy']; if (!cv) return '';
   return (unitPics[k] = cv.toDataURL());
 }
 const nameOf = c => esc(BY[c].n);
@@ -763,17 +767,18 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.0</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.1</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
       <button class="btn ${g ? '' : 'main big'}" id="new">🌏 あたらしく はじめる</button>
-      <div class="row2"><button class="btn" id="how">❓ あそびかた</button><button class="btn" id="keep">${S.id ? '☁️ ID「<span data-nofuri>' + esc(S.id) + '</span>」で ほぞん中' : '💾 きろくを ネットにも ほぞん'}</button></div>
+      <div class="row2"><button class="btn" id="how">❓ あそびかた</button><button class="btn" id="cred">📷 絵と 地図</button><button class="btn" id="keep">${S.id ? '☁️ ID「<span data-nofuri>' + esc(S.id) + '</span>」で ほぞん中' : '💾 きろくを ネットにも ほぞん'}</button></div>
     </div></div>`, 'is-title');
   if (g) $('#cont').onclick = () => { SE.play('start'); mapScreen(); };
   $('#new').onclick = async () => { if (g && !await ask('<b>あたらしく はじめる?</b><p class="kn">いまの ゲームは 消えるよ</p>', 'はじめる')) return; SE.play('select'); setupScreen(); };
   $('#how').onclick = () => howTo();
   $('#keep').onclick = () => keepScreen();
+  $('#cred').onclick = () => ask(`<b>絵と 地図の しゅってん</b><p class="kn" style="text-align:left">兵・戦車・大砲・ヘリ・船の 絵: いらすとや(https://www.irasutoya.com/)の「兵隊」「戦車」「大砲」「軍用ヘリコプター」「戦艦・軍艦」。色を 変えて つかっています。<br>地図: Natural Earth(パブリックドメイン)<br>国旗: Wikipedia の 国旗の 画像(国旗検定と おなじ)</p>`, 'OK', '');
   $('#upd').onclick = () => appUpdate();
 }
 function howTo() {
@@ -800,7 +805,7 @@ function setupScreen() {
     app().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; SE.play('select'); draw(); });
     $('#go').onclick = () => { SE.play('ok'); pickStart(st); };
   };
-  draw();
+  SPRITES_READY.then(draw);
 }
 
 // はじめる 国を 地図で えらぶ
@@ -900,7 +905,7 @@ function shopScreen(target) {
       const sr = $('#sur'); if (sr) sr.onclick = () => { const out = applyResult(target, f, { win: true, surrender: true, deadL: {}, deadR: {} }, false); resultModal(out, target, f); };
     }
   };
-  draw();
+  SPRITES_READY.then(draw);
 }
 
 function fight(target, f, sea) {

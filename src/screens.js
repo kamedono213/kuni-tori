@@ -3,8 +3,7 @@ const checkAch = () => {}; // (cloud.js から よばれる。じっせきは �
 const unitPics = {};
 function unitPic(t, color) {
   const k = t + color; if (unitPics[k]) return unitPics[k];
-  const cv = document.createElement('canvas'); cv.width = 120; cv.height = 84; const x = cv.getContext('2d');
-  x.scale(2, 2); DRAW[t](x, t === 'heli' ? 30 : t === 'art' ? 32 : 26, t === 'heli' ? 22 : 38, t === 'inf' ? 1 : 0.9, 1, COLORS[color] || ENEMY_COL, 0, false, 0);
+  const cv = SPR[t] && SPR[t][COLORS[color] ? color : 'enemy']; if (!cv) return '';
   return (unitPics[k] = cv.toDataURL());
 }
 const nameOf = c => esc(BY[c].n);
@@ -16,17 +15,18 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.0</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.1</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
       <button class="btn ${g ? '' : 'main big'}" id="new">🌏 あたらしく はじめる</button>
-      <div class="row2"><button class="btn" id="how">❓ あそびかた</button><button class="btn" id="keep">${S.id ? '☁️ ID「<span data-nofuri>' + esc(S.id) + '</span>」で ほぞん中' : '💾 きろくを ネットにも ほぞん'}</button></div>
+      <div class="row2"><button class="btn" id="how">❓ あそびかた</button><button class="btn" id="cred">📷 絵と 地図</button><button class="btn" id="keep">${S.id ? '☁️ ID「<span data-nofuri>' + esc(S.id) + '</span>」で ほぞん中' : '💾 きろくを ネットにも ほぞん'}</button></div>
     </div></div>`, 'is-title');
   if (g) $('#cont').onclick = () => { SE.play('start'); mapScreen(); };
   $('#new').onclick = async () => { if (g && !await ask('<b>あたらしく はじめる?</b><p class="kn">いまの ゲームは 消えるよ</p>', 'はじめる')) return; SE.play('select'); setupScreen(); };
   $('#how').onclick = () => howTo();
   $('#keep').onclick = () => keepScreen();
+  $('#cred').onclick = () => ask(`<b>絵と 地図の しゅってん</b><p class="kn" style="text-align:left">兵・戦車・大砲・ヘリ・船の 絵: いらすとや(https://www.irasutoya.com/)の「兵隊」「戦車」「大砲」「軍用ヘリコプター」「戦艦・軍艦」。色を 変えて つかっています。<br>地図: Natural Earth(パブリックドメイン)<br>国旗: Wikipedia の 国旗の 画像(国旗検定と おなじ)</p>`, 'OK', '');
   $('#upd').onclick = () => appUpdate();
 }
 function howTo() {
@@ -53,7 +53,7 @@ function setupScreen() {
     app().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; SE.play('select'); draw(); });
     $('#go').onclick = () => { SE.play('ok'); pickStart(st); };
   };
-  draw();
+  SPRITES_READY.then(draw);
 }
 
 // はじめる 国を 地図で えらぶ
@@ -153,7 +153,7 @@ function shopScreen(target) {
       const sr = $('#sur'); if (sr) sr.onclick = () => { const out = applyResult(target, f, { win: true, surrender: true, deadL: {}, deadR: {} }, false); resultModal(out, target, f); };
     }
   };
-  draw();
+  SPRITES_READY.then(draw);
 }
 
 function fight(target, f, sea) {

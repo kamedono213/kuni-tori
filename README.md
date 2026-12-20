@@ -12,7 +12,7 @@
 ## データ
 - 地図: Natural Earth 1:50m(world-atlas countries-50m.json、パブリックドメイン。ChiriPuzzle/research/raw にある)→ `node tools/build-map.js` で src/mapdata.js(投影・となり・海に面する・船の道)
 - 国旗: KokkiKentei/app/flags(Wikipedia 現行)のコピー。国名は KokkiKentei/data/countries-master.js
-- 兵・戦車・大砲・ヘリ・船の絵は src/battle.js でキャンバスに図形で描いた自作
+- 兵・戦車・大砲・ヘリ・船の絵: いらすとや(https://www.irasutoya.com/ 規約: 非商用は無料・加工OK)の「兵隊のイラスト」heitai.png・「戦車のイラスト」war_sensya_noman.png・「大砲のイラスト」war_taihou.png・「軍用ヘリコプターのイラスト」war_gunyou_helicopter.png・「戦艦・軍艦のイラスト」senkan.png(app/img)。自分の色・てきの色は迷彩の緑の部分の色を変えて作る(src/battle.js recolor)。12/20 かずきさん「ユニットは生成しないで」で自作の図形から差しかえ。ゲーム内はタイトルの「📷 絵と 地図」
 
 ## 作り方
 - `src/` → `node tools/assemble.js` で `app/app.js`(もどる確認・ふりがな・効果音は onze.ltd/reference の共通部品)
