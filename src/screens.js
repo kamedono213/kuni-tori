@@ -113,7 +113,7 @@ function mapScreen(note, focusC) {
     else {
       const f = foeOf(c), od = oddsOf(f.V, f.tier);
       el.innerHTML = `${flagImg(o, 'cfl')}<div class="cinfo"><b>${nameOf(c)}</b> ${tierTag(o)}${o !== c ? `<small>いまは ${nameOf(o)}の 国</small>` : ''}
-        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small><small>${traitTags(c, f)}</small></div>
+        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small><small>${PERS[persOf(c)].icon} ${PERS[persOf(c)].name}</small><small>${traitTags(c, f)}</small></div>
         ${via ? `<button class="btn main" id="atk">⚔️ せめる</button>` : `<button class="btn" id="cx">まだ とおい</button>`}`;
       if (via) $('#atk').onclick = () => { SE.play('ok'); shopScreen(c); };
     }
@@ -121,9 +121,9 @@ function mapScreen(note, focusC) {
   }
   loadFlags(CT.map(c => c.c)).then(() => M.redraw());
 }
-function traitTags(c, f) {
+function traitTags(c, f, noWx) {
   const a = [];
-  const w = wxOf(c); if (w) a.push(`${WX[w.k].icon} ${wxName(w)}(あと${w.t}ターン)`);
+  const w = !noWx && wxOf(c); if (w) a.push(`${WX[w.k].icon} ${wxName(w)}`);
   if (TERRAIN[c]) a.push(TERR_NAME[TERRAIN[c]] + '(守り つよめ)');
   if (OIL.has(c)) a.push('🛢️ 石油');
   return a.join(' ');
@@ -143,14 +143,14 @@ function shopScreen(target) {
   const g = G(), hi = target ? attackable() : null, via = target ? hi.get(target) : null;
   const f = target ? foeOf(target) : null;
   const draw = () => {
-    const od = f ? oddsOf(f.V, f.tier) : null, hand = cardsNow();
+    const od = f ? oddsOf(f.V, f.tier) : null, hand = cardsNow(), pers = target && persOf(target), wx = target && wxOf(target), ng = t => wx && (WXFX[wx.k].no || []).includes(t);
     show(`<div class="phead"><button id="back" class="btn sm" data-noconfirm>← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
       <div class="shop ${target ? 'two' : ''}">
       ${target ? `<div class="vs">
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${spotsOf(target).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p><div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b></button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${spotsOf(target).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p><p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}

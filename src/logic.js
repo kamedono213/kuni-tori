@@ -173,15 +173,15 @@ const rewText = a => `🪙${a.coins}` + Object.entries(a.units).map(([t, n]) => 
 // ---------- 天気(本当の 気候と 今の 月で きまる)
 // 気候は ケッペンの 気候区分(Köppen–Geiger。Beck ほか 2018 の 地図・Wikipedia「ケッペンの気候区分」)を 目安に、国ごとに 手で わけた。
 // 季節は 本当の 今の 月。南半球(オーストラリア・南米の 南 など)は 月を 逆に して ある。
-// m = その天気が おきる 月。eff = バトルへの えいきょう(both=両方 / home=その国の 兵は へいき)
+// m = その天気が おきる 月。バトルへの ききめは citywar.js の WXFX(てきも 味方も 同じ)
 const WX = {
-  snow: { icon: '❄️', name: 'ふぶき', say: 'ふぶき: みんな 足が おそい(さむい国は へいき)' },
-  sand: { icon: '🌪️', name: 'すなあらし', say: 'すなあらし: とおくまで うてない(さばくの国は へいき)' },
-  rain: { icon: '🌧️', name: 'おおあめ(モンスーン)', say: 'おおあめ: 車が ぬかるみで おそい' },
-  storm: { icon: '🌀', name: '台風', say: '台風: 船が 出せない' },
-  heat: { icon: '🥵', name: 'もうしょ', say: 'もうしょ: ⚡が たまるのが おそい' },
-  fog: { icon: '🌫️', name: 'きり', say: 'きり: 狙撃兵と 大砲が よわい' },
-  squall: { icon: '⛈️', name: 'スコール', say: 'スコール: ヘリや ひこうきが 出せない' },
+  snow: { icon: '❄️', name: 'ふぶき', say: '陸の 進軍が おそい' },
+  sand: { icon: '🌪️', name: 'すなあらし', say: '大砲・ミサイル・とりでが うてない' },
+  rain: { icon: '🌧️', name: 'おおあめ', say: '戦車と 騎兵が 出せない' },
+  storm: { icon: '🌀', name: '台風', say: '海の 道が おそい。空も とべない' },
+  heat: { icon: '🥵', name: 'もうしょ', say: '兵の ふえかたが 半分' },
+  fog: { icon: '🌫️', name: 'きり', say: 'となりの 街しか 数字が 見えない' },
+  squall: { icon: '⛈️', name: 'スコール', say: 'ヘリと 空港が とべない' },
 };
 const CLIM = [
   // [天気, 国, 月]
@@ -229,8 +229,8 @@ function rollWeather(rnd = Math.random) {
       news = GWX[k];
     }
   }
-  return null; // エルニーニョ・寒波の お知らせも お休み(news は のこしてある)
+  return news;
 }
-const wxOf = c => { const g = G(), w = g && g.wx && g.wx[c]; return w && w.k === 'storm' ? w : null; }; // いまは 船を 止める 台風だけ 見せる(ほかは 街とりでの ききめを 決めてから)
+const wxOf = c => { const g = G(), w = g && g.wx && g.wx[c]; return w || null; };
 const wxName = w => w.nm || WX[w.k].name;
 const wxBlock = c => { const w = wxOf(c); return !!w && w.k === 'storm'; };

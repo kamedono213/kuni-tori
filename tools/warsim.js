@@ -7,10 +7,12 @@ vm.runInContext(`
 function play(opt, pol, cards = [], every = 1.6) {
   const W = makeWar(opt); let nx = 1; if (opt.give != null) spotsOf(opt.c).forEach(([i]) => { W.N[i].own = opt.give; W.N[i].t = 8; }); cards = cards.slice();
   while (!W.over) { W.enemy(0.05); nx -= 0.05;
-    if (nx <= 0) { nx = every; if (pol === 'rnd') W.random(1); else if (pol !== 'none') { const i = cards.findIndex(k => W.think(k, 1)); if (i >= 0) cards.splice(i, 1); else W.aim(1, { w: pol === 'spot' ? 1 : pol === 'skip' ? -3 : 0 }); } }
+    if (nx <= 0) { nx = every; if (pol === 'rnd') W.random(1); else if (pol !== 'none') { const i = cards.findIndex(k => W.think(k, 1)); if (i >= 0) cards.splice(i, 1); else W.aim(1, { w: pol === 'spot' ? 1 : pol === 'skip' ? -3 : 0.5, cap: pol === 'wide' ? (W.count(1) > W.N.length * 0.6 || W.T > 50 ? 30 : -60) : 30, hold: pol === 'hold' ? 8 : 0, only: pol === 'dash' && W.T < 50 ? toCap(W) : null }); } }
     W.step(0.05); W.ev.length = 0; }
   return W;
 }
+// 首都までの いちばん 近い 道の 街だけ
+function toCap(W) { const pv = new Map(), q = W.N.filter(n => n.own === 1).map(n => n.i); q.forEach(i => pv.set(i, -1)); while (q.length) { const k = q.shift(); if (k === 0) break; W.N[k].nb.forEach(j => { if (!pv.has(j)) { pv.set(j, k); q.push(j); } }); } const s = new Set(); let z = 0; while (z !== -1 && z != null) { s.add(z); z = pv.get(z); } return s; }
 const pct = (a, n) => Math.round(a / n * 100), small = ['lu','sg','mt','gh','pt','fj','bt','ls'], mid = ['cl','no','pe','dz','vn','ke'], bigs = ['jp','id','fr','br','in','tr'], top3 = ['ru','us','cn'];
 const run = (cs, o, pol, cards, ev) => { let w = 0, ts = []; for (let i = 0; i < NN; i++) { const W = play(Object.assign({ c: cs[i % cs.length], adv: 1 }, o), pol, cards, ev); if (W.win) w++; ts.push(W.T); } ts.sort((a, b) => a - b); return { w: pct(w, NN), md: Math.round(ts[NN >> 1]), to: pct(ts.filter(t => t >= 90).length, NN) }; };
 const MIX = ['tank', 'art', 'heli', 'medic'];
@@ -19,6 +21,9 @@ const SET = [['小国 やさしい', small, { lvl: 0, ease: true }], ['小国 �
 for (const [nm, cs, o] of SET) console.log(nm, [['none'], ['rnd'], ['aim'], ['spot'], ['aim', MIX], ['spot', MIX]].map(([p, c]) => { const r = run(cs, o, p, c); return r.w + '%(' + r.md + '秒・' + r.to + '%)'; }).join(' / '));
 console.log('人の 速さ(3秒に 1回)で 特別+札: ' + SET.map(([nm, cs, o]) => { const r = run(cs, o, 'spot', MIX, 3); return nm + ' ' + r.w + '%(' + r.md + '秒)'; }).join(' / '));
 if (!process.env.SHORT) {
+const P = { dash: '首都へ まっすぐ', wide: '先に 街を ふやす', hold: '街を からに しない', aim: 'ねらう' };
+for (const [nm, cs, o] of [['ふつうの国', mid, { lvl: 1.1 }], ['大国', bigs, { lvl: 1.5, more: 1 }]]) for (const pe of Object.keys(PERS)) console.log('性格', nm, PERS[pe].name, Object.keys(P).map(p => { const r = run(cs, Object.assign({ pers: pe }, o), p, MIX); return P[p] + ' ' + r.w + '%(' + r.md + ')'; }).join(' / '), 'でたらめ', run(cs, Object.assign({ pers: pe }, o), 'rnd').w);
+for (const wx of ['', ...Object.keys(WXFX)]) console.log('天気', wx ? WX[wx].name : 'なし', [['rnd', []], ['spot', []], ['spot', ['tank', 'horse']], ['spot', ['art', 'missile']], ['spot', ['heli', 'heli']], ['spot', ['medic', 'supply']]].map(([p, c]) => { const r = run(mid.concat(bigs), { lvl: 1.1, wx }, p, c); return (c.map(k => UNITS[k].name).join('') || (p === 'rnd' ? 'でたらめ' : '札なし')) + ' ' + r.w + '%(' + r.md + ')'; }).join(' / '));
 const M = [['ふつうの国', mid, { lvl: 1.2 }], ['大国', bigs, { lvl: 1.6, more: 1 }], ['超大国', top3, { lvl: 2.4, more: 1 }]];
 console.log('札ごと(同じ札 2まい)の 勝ち% ' + M.map(m => m[0]).join('/'));
 for (const k of ['', 'tank', 'art', 'horse', 'heli', 'medic', 'eng', 'missile', 'supply']) console.log((k ? UNITS[k].name : '札なし').padEnd(8, '　'), M.map(([, cs, o]) => run(cs, o, 'spot', k ? [k, k] : []).w).join(' / '));
