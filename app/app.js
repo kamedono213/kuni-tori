@@ -1216,7 +1216,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver3.0</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver3.1</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}

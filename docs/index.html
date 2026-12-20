@@ -9,16 +9,18 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="国とり せかいとういつ">
-<style>:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); } body { margin: 0; } html, body { touch-action: pan-x pan-y; }</style>
+<style>:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); } body { margin: 0; } html, body { touch-action: pan-x pan-y; }</style>
 <script>/* 画面の拡大・縮小をしない(iPhone は viewport の指定を無視するので、ピンチを止める) */ ["gesturestart", "gesturechange"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));</script>
 <title>国とり せかいとういつ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
-:root { --bg:#eef6ff; --card:#ffffff; --line:#c9dcf0; --ink:#1f2a3a; --mute:#5d6b80; --accent:#e0413a; --fn:'M PLUS Rounded 1c', system-ui, sans-serif; }
+:root { --vh: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); --bg:#eef6ff; --card:#ffffff; --line:#c9dcf0; --ink:#1f2a3a; --mute:#5d6b80; --accent:#e0413a; --fn:'M PLUS Rounded 1c', system-ui, sans-serif; }
+@supports (height: 100dvh) { :root { --vh: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); } }
+html:has(#app.is-map), html:has(#app.is-map) body { background: #4179a2; } html:has(#app.is-war), html:has(#app.is-war) body { background: #24506e; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--fn); font-size: 15px; overscroll-behavior: none; }
-#app { max-width: 620px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; padding: 8px 10px 14px; user-select: none; -webkit-user-select: none; }
+#app { max-width: 620px; margin: 0 auto; min-height: var(--vh); padding: 8px 10px 14px; user-select: none; -webkit-user-select: none; }
 button { font: inherit; color: inherit; }
 .btn { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 9px 14px; font-weight: 800; cursor: pointer; width: 100%; min-height: 44px; }
 .btn.main { background: linear-gradient(180deg,#ff7a6a,#e0413a); border-color: #ffb3a8; color: #fff; }
@@ -54,7 +56,7 @@ button { font: inherit; color: inherit; }
 .opt.on { border-color: #e0413a; background: #fff1ef; }
 .opt img { height: 34px; } .opt small { font-size: 11px; color: var(--mute); line-height: 1.4; }
 /* 地図 */
-#app.is-map { max-width: none; padding: 0; height: 100vh; height: 100dvh; position: relative; overflow: hidden; }
+#app.is-map { max-width: none; padding: 0; height: var(--vh); position: relative; overflow: hidden; }
 .mapbox { position: absolute; inset: 0; background: #5fb2e6; touch-action: none; }
 .mapcv { display: block; touch-action: none; }
 .hud.top { position: absolute; top: 6px; left: 6px; right: 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
@@ -82,7 +84,7 @@ button { font: inherit; color: inherit; }
 .lrow { display: flex; align-items: center; gap: 8px; border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 5px 8px; min-height: 48px; font-weight: 800; cursor: pointer; text-align: left; }
 .lfl { height: 26px; border: 1px solid #0003; } .ln { flex: 1; }
 /* ぐんび */
-#app.shopp { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-bottom: 6px; max-width: 900px; }
+#app.shopp { display: flex; flex-direction: column; height: var(--vh); padding-bottom: 6px; max-width: 900px; }
 .shop { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .vs { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 6px 8px; display: grid; gap: 4px; text-align: center; }
 .vrow { display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -105,7 +107,7 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 400px) { .ubtn .btn { min-width: 44px; padding: 2px 4px; font-size: 13px; } .uinfo small { display: none; } }
 /* バトル「街とり」 */
-#app.is-war { max-width: none; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 4px 6px 6px; gap: 4px; background: #24506e; color: #fff; overflow: hidden; }
+#app.is-war { max-width: none; height: var(--vh); display: flex; flex-direction: column; padding: 4px 6px 6px; gap: 4px; background: #24506e; color: #fff; overflow: hidden; }
 .wtop { display: flex; align-items: center; gap: 6px; } .wtop .btn { color: var(--ink); min-height: 40px; padding: 2px 7px; font-size: 13px; }
 .bfl { height: 26px; max-width: 46px; border: 1px solid #fff8; flex: none; }
 .wbar { position: relative; flex: 1; height: 24px; border-radius: 12px; overflow: hidden; background: #3f3a44; border: 2px solid #fff; min-width: 0; } .wbar i { position: absolute; inset: 0 auto 0 0; width: 50%; transition: width .2s; }
