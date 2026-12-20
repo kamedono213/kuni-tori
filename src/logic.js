@@ -40,7 +40,7 @@ function upgrade(t) { const g = G(), c = upCost(t, g.lv[t]); if (g.lv[t] >= 10 |
 // バトルの あと。res = { win, deadL, deadR } / surrender: こうさん
 function applyResult(c, foe, res, defend) {
   const g = fixG(G()), out = { win: res.win, lost: {}, cap: {}, coins: 0, c, owner: foe.owner, join: [], cont: [] };
-  g.battles++;
+  g.battles++; if (!defend && g.storm) g.storm--;
   // 生きのこった 兵は みんな もどる。たおれた 兵も 半分は けがが なおって もどってくる
   for (const t of UT) { const l = Math.ceil((res.deadL[t] || 0) * 0.5); if (l) { out.lost[t] = Math.min(l, g.army[t]); g.army[t] -= out.lost[t]; } }
   if (res.win) {
@@ -62,7 +62,7 @@ function applyResult(c, foe, res, defend) {
         if (need > 1) for (const n of BY[c].nb.concat(BY[c].sea).map(k => CT[k]).filter(t => t.tier < 2 && !mine(t.c) && ownerOf(t.c) === t.c).sort((a, b) => (BY[c].nb.includes(b.k) - BY[c].nb.includes(a.k)) || a.rank - b.rank).slice(0, 3)) { g.own[n.c] = g.me; delete g.hurt[n.c]; out.join.push(n.c); g.st.join = (g.st.join || 0) + 1; }
         if (need > 1) g.st.cap = (g.st.cap || 0) + 1;
         // 大陸を ぜんぶ とった ボーナス
-        for (const r of Object.keys(REG)) if (!g.cont[r] && CT.filter(t => t.reg === r).every(t => mine(t.c))) { g.cont[r] = true; out.cont.push(r); g.coins += 500; g.army.jet += 2; g.army.elite += 10; }
+        contCheck(out);
       }
     }
   } else {
@@ -76,6 +76,32 @@ function applyResult(c, foe, res, defend) {
   if (armyCount(g.army) < 3) { g.army.inf += 3; out.help = 3; } // 兵が いなくなったら 3人 かけつける
   g.peak = myValue(); // 大国の 強さの もと(バトルの あとの 自分の 強さ。負けて へれば 大国も 少し よわく なる)
   save();
+  return out;
+}
+function contCheck(out) {
+  const g = G();
+  for (const r of Object.keys(REG)) if (!g.cont[r] && CT.filter(t => t.reg === r).every(t => mine(t.c))) { g.cont[r] = true; out.cont.push(r); g.coins += 500; g.army.jet += 2; g.army.elite += 10; }
+}
+// イベント(勝ったあと ときどき): 🌊あらし / 🤝どうめい / 🎁たからばこ
+function pickEvent(rnd = Math.random) {
+  const g = G(); if (g.battles < 3 || rnd() > 0.25) return null;
+  const at = attackable(), r = rnd();
+  if (r < 0.4) {
+    const cands = [...at.keys()].filter(c => BY[c].tier < 2 && ownerOf(c) === c && !g.siege[c]);
+    if (cands.length) {
+      const c = cands[Math.floor(rnd() * cands.length)], f = foeOf(c), cost = Math.max(20, Math.round((f.Vb || f.V) * 0.5 / 10) * 10);
+      if (g.coins >= cost) return { k: 'ally', c, cost };
+    }
+  }
+  if (r < 0.7 && !g.storm && [...at.values()].includes('sea') && [...at.values()].includes('land')) return { k: 'storm' };
+  return { k: 'gift', coins: Math.max(50, Math.round(income() * 1.5 / 10) * 10) };
+}
+function applyEvent(ev, yes) {
+  const g = G(), out = { cont: [] };
+  if (ev.k === 'storm') g.storm = 1;
+  if (ev.k === 'gift') g.coins += ev.coins;
+  if (ev.k === 'ally' && yes && g.coins >= ev.cost) { g.coins -= ev.cost; g.own[ev.c] = g.me; delete g.hurt[ev.c]; g.st.join = (g.st.join || 0) + 1; g.st.ally = (g.st.ally || 0) + 1; contCheck(out); }
+  out.ach = checkAch(); save();
   return out;
 }
 // 「大国だけ 攻めてくる」モード: 自分の 国の となりの 大国が せめてくる

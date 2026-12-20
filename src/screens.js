@@ -14,7 +14,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.6</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.7</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -86,7 +86,7 @@ function mapScreen(note, focusC) {
       <button class="stat sbtn" id="mine">${flagImg(g.me, 'ifl')}自分の国 <b>${myCount()}</b>/${CT.length}</button><span class="stat">🪙<b>${fmt(g.coins)}</b><small class="inc">+${fmt(income())}/ターン</small></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
       <button class="btn sm" id="achb">🏅 ${Object.keys(g.ach).length}/${ACH.length}</button><button class="btn sm" id="shop">🛒 ぐんび</button></div>
     <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button><button class="btn zb" id="home">🎯</button></div>
-    <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}</button>
+    <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}${g.storm ? " 🌊あらし" : ""}</button>
     <div class="card" id="card" hidden></div>
     ${note ? `<div class="note" id="note">${esc(note)}</div>` : ''}`, 'is-map');
   const M = makeMap($('#mb'), { hi, onTap: c => select(c), focus: focusC || lastFocus || g.me, zoom: 3 });
@@ -203,8 +203,31 @@ function resultModal(out, target, f, defend) {
     if (myCount() >= CT.length) return clearScreen();
     const inv = !defend && out.win ? pickInvasion() : null;
     if (inv) return invasion(inv, target);
+    const ev = !defend && out.win ? pickEvent() : null;
+    if (ev) return eventModal(ev, target, out.income);
     mapScreen(out.income ? `💰 今ターンの 収入 +${fmt(out.income)}` : null, target);
   });
+}
+async function eventModal(ev, target, inc) {
+  const g = G(); let yes = true, note = '';
+  if (ev.k === 'ally') {
+    SE.play('select');
+    yes = await ask(`<b class="rh">🤝 なかまに なりたい!</b><p>${flagImg(ev.c, 'ifl')}</p><p>${BY[ev.c].n}が「🪙${fmt(ev.cost)} くれたら なかまに なるよ」と 言ってきた</p><p class="kn">いま 🪙${fmt(g.coins)} もっている</p>`, 'なかまに する', 'ことわる');
+    note = yes ? `🤝 ${BY[ev.c].n}が なかまに なった!` : '';
+  } else if (ev.k === 'storm') {
+    SE.play('ng');
+    await ask('<b class="rh">🌊 あらしが きた!</b><p>海が あれて、つぎの 1回は 船が 出せない</p><p class="kn">となりの 国(陸)は せめられるよ</p>', 'OK', '');
+    note = '🌊 あらし: つぎの 1回は 船が 出せない';
+  } else {
+    SE.play('perfect');
+    await ask(`<b class="rh">🎁 たからばこを 見つけた!</b><p>🪙 コイン +${fmt(ev.coins)}</p>`, 'やったー', '');
+    note = `🎁 たからばこ 🪙+${fmt(ev.coins)}`;
+  }
+  const out = applyEvent(ev, yes);
+  const extra = out.cont.map(r => `<p>🏆 ${REG[r]}を ぜんぶ とった! ボーナス 🪙500・戦闘機2・エリート兵10</p>`).join('') + (out.ach || []).map(a => `<p class="achp">🏅 じっせき「${a.name}」 ごほうび ${rewText(a)}</p>`).join('');
+  if (extra) { SE.play('perfect'); await ask(`<b class="rh">🎉 やったね!</b>${extra}`, 'OK', ''); }
+  if (myCount() >= CT.length) return clearScreen();
+  mapScreen(note || (inc ? `💰 今ターンの 収入 +${fmt(inc)}` : null), ev.k === 'ally' && yes ? ev.c : target);
 }
 function invasion(inv, last) {
   const g = G(), f = foeOf(inv.target, inv.attacker);

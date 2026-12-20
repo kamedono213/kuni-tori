@@ -65,7 +65,7 @@ function attackable() {
   for (const c of CT) {
     if (!mine(c.c)) continue;
     for (const n of c.nb) { const t = CT[n]; if (!mine(t.c)) out.set(t.c, 'land'); }
-    for (const n of c.sea) { const t = CT[n]; if (!mine(t.c) && !out.has(t.c)) out.set(t.c, 'sea'); }
+    if (!G().storm) for (const n of c.sea) { const t = CT[n]; if (!mine(t.c) && !out.has(t.c)) out.set(t.c, 'sea'); }
   }
   return out;
 }

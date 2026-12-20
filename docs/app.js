@@ -272,7 +272,7 @@ function attackable() {
   for (const c of CT) {
     if (!mine(c.c)) continue;
     for (const n of c.nb) { const t = CT[n]; if (!mine(t.c)) out.set(t.c, 'land'); }
-    for (const n of c.sea) { const t = CT[n]; if (!mine(t.c) && !out.has(t.c)) out.set(t.c, 'sea'); }
+    if (!G().storm) for (const n of c.sea) { const t = CT[n]; if (!mine(t.c) && !out.has(t.c)) out.set(t.c, 'sea'); }
   }
   return out;
 }
@@ -446,7 +446,7 @@ function upgrade(t) { const g = G(), c = upCost(t, g.lv[t]); if (g.lv[t] >= 10 |
 // バトルの あと。res = { win, deadL, deadR } / surrender: こうさん
 function applyResult(c, foe, res, defend) {
   const g = fixG(G()), out = { win: res.win, lost: {}, cap: {}, coins: 0, c, owner: foe.owner, join: [], cont: [] };
-  g.battles++;
+  g.battles++; if (!defend && g.storm) g.storm--;
   // 生きのこった 兵は みんな もどる。たおれた 兵も 半分は けがが なおって もどってくる
   for (const t of UT) { const l = Math.ceil((res.deadL[t] || 0) * 0.5); if (l) { out.lost[t] = Math.min(l, g.army[t]); g.army[t] -= out.lost[t]; } }
   if (res.win) {
@@ -468,7 +468,7 @@ function applyResult(c, foe, res, defend) {
         if (need > 1) for (const n of BY[c].nb.concat(BY[c].sea).map(k => CT[k]).filter(t => t.tier < 2 && !mine(t.c) && ownerOf(t.c) === t.c).sort((a, b) => (BY[c].nb.includes(b.k) - BY[c].nb.includes(a.k)) || a.rank - b.rank).slice(0, 3)) { g.own[n.c] = g.me; delete g.hurt[n.c]; out.join.push(n.c); g.st.join = (g.st.join || 0) + 1; }
         if (need > 1) g.st.cap = (g.st.cap || 0) + 1;
         // 大陸を ぜんぶ とった ボーナス
-        for (const r of Object.keys(REG)) if (!g.cont[r] && CT.filter(t => t.reg === r).every(t => mine(t.c))) { g.cont[r] = true; out.cont.push(r); g.coins += 500; g.army.jet += 2; g.army.elite += 10; }
+        contCheck(out);
       }
     }
   } else {
@@ -482,6 +482,32 @@ function applyResult(c, foe, res, defend) {
   if (armyCount(g.army) < 3) { g.army.inf += 3; out.help = 3; } // 兵が いなくなったら 3人 かけつける
   g.peak = myValue(); // 大国の 強さの もと(バトルの あとの 自分の 強さ。負けて へれば 大国も 少し よわく なる)
   save();
+  return out;
+}
+function contCheck(out) {
+  const g = G();
+  for (const r of Object.keys(REG)) if (!g.cont[r] && CT.filter(t => t.reg === r).every(t => mine(t.c))) { g.cont[r] = true; out.cont.push(r); g.coins += 500; g.army.jet += 2; g.army.elite += 10; }
+}
+// イベント(勝ったあと ときどき): 🌊あらし / 🤝どうめい / 🎁たからばこ
+function pickEvent(rnd = Math.random) {
+  const g = G(); if (g.battles < 3 || rnd() > 0.25) return null;
+  const at = attackable(), r = rnd();
+  if (r < 0.4) {
+    const cands = [...at.keys()].filter(c => BY[c].tier < 2 && ownerOf(c) === c && !g.siege[c]);
+    if (cands.length) {
+      const c = cands[Math.floor(rnd() * cands.length)], f = foeOf(c), cost = Math.max(20, Math.round((f.Vb || f.V) * 0.5 / 10) * 10);
+      if (g.coins >= cost) return { k: 'ally', c, cost };
+    }
+  }
+  if (r < 0.7 && !g.storm && [...at.values()].includes('sea') && [...at.values()].includes('land')) return { k: 'storm' };
+  return { k: 'gift', coins: Math.max(50, Math.round(income() * 1.5 / 10) * 10) };
+}
+function applyEvent(ev, yes) {
+  const g = G(), out = { cont: [] };
+  if (ev.k === 'storm') g.storm = 1;
+  if (ev.k === 'gift') g.coins += ev.coins;
+  if (ev.k === 'ally' && yes && g.coins >= ev.cost) { g.coins -= ev.cost; g.own[ev.c] = g.me; delete g.hurt[ev.c]; g.st.join = (g.st.join || 0) + 1; g.st.ally = (g.st.ally || 0) + 1; contCheck(out); }
+  out.ach = checkAch(); save();
   return out;
 }
 // 「大国だけ 攻めてくる」モード: 自分の 国の となりの 大国が せめてくる
@@ -889,7 +915,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.6</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.7</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -961,7 +987,7 @@ function mapScreen(note, focusC) {
       <button class="stat sbtn" id="mine">${flagImg(g.me, 'ifl')}自分の国 <b>${myCount()}</b>/${CT.length}</button><span class="stat">🪙<b>${fmt(g.coins)}</b><small class="inc">+${fmt(income())}/ターン</small></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
       <button class="btn sm" id="achb">🏅 ${Object.keys(g.ach).length}/${ACH.length}</button><button class="btn sm" id="shop">🛒 ぐんび</button></div>
     <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button><button class="btn zb" id="home">🎯</button></div>
-    <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}</button>
+    <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}${g.storm ? " 🌊あらし" : ""}</button>
     <div class="card" id="card" hidden></div>
     ${note ? `<div class="note" id="note">${esc(note)}</div>` : ''}`, 'is-map');
   const M = makeMap($('#mb'), { hi, onTap: c => select(c), focus: focusC || lastFocus || g.me, zoom: 3 });
@@ -1078,8 +1104,31 @@ function resultModal(out, target, f, defend) {
     if (myCount() >= CT.length) return clearScreen();
     const inv = !defend && out.win ? pickInvasion() : null;
     if (inv) return invasion(inv, target);
+    const ev = !defend && out.win ? pickEvent() : null;
+    if (ev) return eventModal(ev, target, out.income);
     mapScreen(out.income ? `💰 今ターンの 収入 +${fmt(out.income)}` : null, target);
   });
+}
+async function eventModal(ev, target, inc) {
+  const g = G(); let yes = true, note = '';
+  if (ev.k === 'ally') {
+    SE.play('select');
+    yes = await ask(`<b class="rh">🤝 なかまに なりたい!</b><p>${flagImg(ev.c, 'ifl')}</p><p>${BY[ev.c].n}が「🪙${fmt(ev.cost)} くれたら なかまに なるよ」と 言ってきた</p><p class="kn">いま 🪙${fmt(g.coins)} もっている</p>`, 'なかまに する', 'ことわる');
+    note = yes ? `🤝 ${BY[ev.c].n}が なかまに なった!` : '';
+  } else if (ev.k === 'storm') {
+    SE.play('ng');
+    await ask('<b class="rh">🌊 あらしが きた!</b><p>海が あれて、つぎの 1回は 船が 出せない</p><p class="kn">となりの 国(陸)は せめられるよ</p>', 'OK', '');
+    note = '🌊 あらし: つぎの 1回は 船が 出せない';
+  } else {
+    SE.play('perfect');
+    await ask(`<b class="rh">🎁 たからばこを 見つけた!</b><p>🪙 コイン +${fmt(ev.coins)}</p>`, 'やったー', '');
+    note = `🎁 たからばこ 🪙+${fmt(ev.coins)}`;
+  }
+  const out = applyEvent(ev, yes);
+  const extra = out.cont.map(r => `<p>🏆 ${REG[r]}を ぜんぶ とった! ボーナス 🪙500・戦闘機2・エリート兵10</p>`).join('') + (out.ach || []).map(a => `<p class="achp">🏅 じっせき「${a.name}」 ごほうび ${rewText(a)}</p>`).join('');
+  if (extra) { SE.play('perfect'); await ask(`<b class="rh">🎉 やったね!</b>${extra}`, 'OK', ''); }
+  if (myCount() >= CT.length) return clearScreen();
+  mapScreen(note || (inc ? `💰 今ターンの 収入 +${fmt(inc)}` : null), ev.k === 'ally' && yes ? ev.c : target);
 }
 function invasion(inv, last) {
   const g = G(), f = foeOf(inv.target, inv.attacker);
