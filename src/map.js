@@ -95,17 +95,26 @@ function makeMap(box, opt) {
     }
     ctx.lineWidth = lw * 1.2; ctx.strokeStyle = 'rgba(20,20,30,.75)'; ctx.lineJoin = 'round';
     for (const c of CT) if (PATHS[c.k] && c.area >= TINY && !mine(c.c) && vis(c)) ctx.stroke(PATHS[c.k]);
-    // 自分の 国: ふちを 自分の 色で 太く → 中を 1つの 国旗で ぬる(中の さかいめは 消える)
     const g = G();
-    if (empire && g) {
-      const col = COLORS[g.color].main, fb = bigFlag(g.me);
-      ctx.lineWidth = lw * 6; ctx.strokeStyle = col; ctx.stroke(empire);
-      if (fb && !fast) flagFill(ctx, fb, empBB, empire); else { ctx.fillStyle = FLAG[g.me] ? FLAG[g.me].avg : col; ctx.fill(empire); }
+    const pulse = 0.55 + 0.45 * Math.sin(T * 5), slow = 0.5 + 0.5 * Math.sin(T * 2.2);
+    if (g) {
+      // 自分の 国 いがいを 少し 暗く する。せめられる国だけは もういちど 明るく ぬる
+      ctx.fillStyle = 'rgba(10,25,45,.38)'; ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
+      if (!fast) for (const [c] of M.hi) { const t = BY[c], f = FLAG[ownerOf(c)]; if (PATHS[t.k] && t.area >= TINY && vis(t) && f && f.bmp) flagFill(ctx, f.bmp, t.bb, PATHS[t.k]); }
     }
-    // せめられる国: 黄色い ふち(ちかちか)
-    const pulse = 0.55 + 0.45 * Math.sin(T * 5);
-    ctx.lineWidth = lw * 2.6; ctx.strokeStyle = `rgba(255,222,40,${pulse})`;
+    // 自分の 国: 自分の 色の 太い ふちが ゆっくり 光る → 中を 1つの 国旗で ぬる(中の さかいめは 消える)
+    if (empire && g) {
+      const col = COLORS[g.color], fb = bigFlag(g.me);
+      ctx.lineWidth = lw * 14; ctx.strokeStyle = `rgba(255,255,255,${0.25 + slow * 0.35})`; ctx.stroke(empire);
+      ctx.lineWidth = lw * 8; ctx.strokeStyle = col.main; ctx.stroke(empire);
+      if (fb && !fast) flagFill(ctx, fb, empBB, empire); else { ctx.fillStyle = FLAG[g.me] ? FLAG[g.me].avg : col.main; ctx.fill(empire); }
+      ctx.fillStyle = `rgba(255,255,255,${0.06 + slow * 0.08})`; ctx.fill(empire);
+    }
+    // せめられる国: 黄色い 点線の ふち(うごく)
+    ctx.lineWidth = lw * 3; ctx.strokeStyle = `rgba(255,222,40,${0.6 + pulse * 0.4})`;
+    ctx.setLineDash([lw * 6, lw * 4]); ctx.lineDashOffset = -T * 14 * lw;
     for (const [c] of M.hi) { const t = BY[c]; if (PATHS[t.k] && t.area >= TINY && vis(t)) ctx.stroke(PATHS[t.k]); }
+    ctx.setLineDash([]);
     if (M.sel && PATHS[BY[M.sel].k] && BY[M.sel].area >= TINY) { ctx.lineWidth = lw * 4; ctx.strokeStyle = '#fff'; ctx.stroke(PATHS[BY[M.sel].k]); ctx.lineWidth = lw * 1.5; ctx.strokeStyle = '#000'; ctx.stroke(PATHS[BY[M.sel].k]); }
     // 小さい国: 丸い しるし(画面の 上で いつも 押せる 大きさ)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -119,13 +128,14 @@ function makeMap(box, opt) {
       ctx.restore();
       ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
       const isSel = M.sel === c.c, isHi = M.hi.has(c.c), isMine = g && mine(c.c);
-      ctx.lineWidth = isSel ? 4 : isHi || isMine ? 3 : 1.5;
-      ctx.strokeStyle = isSel ? '#fff' : isHi ? `rgba(255,222,40,${0.4 + pulse * 0.6})` : isMine ? COLORS[g.color].main : '#333'; ctx.stroke();
+      if (isMine && !isSel) { ctx.lineWidth = 7; ctx.strokeStyle = `rgba(255,255,255,${0.3 + slow * 0.4})`; ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); }
+      ctx.lineWidth = isSel ? 4 : isMine ? 4 : isHi ? 3 : 1.5;
+      ctx.strokeStyle = isSel ? '#fff' : isMine ? COLORS[g.color].main : isHi ? `rgba(255,222,40,${0.4 + pulse * 0.6})` : '#333'; ctx.stroke();
     }
     // とった ばかりの 国: キラキラ
     if (M.flash) { const f = M.flash, p = (T - f.t0); if (p > 2.2) M.flash = null; else { const t = BY[f.c], x = ox + t.x * s, y = oy + t.y * s; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28 + p * 2, d = 14 + p * 40; ctx.fillStyle = `rgba(255,230,80,${1 - p / 2.2})`; ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', x + Math.cos(a) * d, y + Math.sin(a) * d); } } }
   }
-  const tick = t => { if (!alive) return; const T = t / 1000; if (moving > 0) moving--; if (dirty || M.hi.size || M.flash || moving) { draw(T); dirty = false; } raf = requestAnimationFrame(tick); };
+  const tick = t => { if (!alive) return; const T = t / 1000; if (moving > 0) moving--; if (dirty || M.hi.size || M.flash || moving || G()) { draw(T); dirty = false; } raf = requestAnimationFrame(tick); };
   raf = requestAnimationFrame(tick);
   // さわる: 1本指で うごかす、2本指で 大きく、タップで 国を えらぶ
   const P = new Map(); let down = null, pinch = null;

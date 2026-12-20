@@ -15,7 +15,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.2</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.3</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -84,7 +84,7 @@ function mapScreen(note, focusC) {
   const hi = attackable();
   show(`<div class="mapbox" id="mb"></div>
     <div class="hud top"><button id="quit" class="btn sm">🏠</button>
-      <span class="stat">${flagImg(g.me, 'ifl')}<b>${myCount()}</b>/${CT.length}</span><span class="stat">🪙<b>${fmt(g.coins)}</b></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
+      <button class="stat sbtn" id="mine">${flagImg(g.me, 'ifl')}自分の国 <b>${myCount()}</b>/${CT.length}</button><span class="stat">🪙<b>${fmt(g.coins)}</b></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
       <button class="btn sm" id="shop">🛒 ぐんび</button></div>
     <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button><button class="btn zb" id="home">🎯</button></div>
     <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}</button>
@@ -95,7 +95,8 @@ function mapScreen(note, focusC) {
   $('#quit').onclick = () => titleScreen();
   $('#shop').onclick = () => { SE.play('select'); shopScreen(null); };
   $('#zi').onclick = () => M.zoom(1.5); $('#zo').onclick = () => M.zoom(1 / 1.5);
-  $('#home').onclick = () => { M.focus(g.me, 3); SE.play('select'); };
+  const goHome = () => { const own = CT.filter(c => mine(c.c)); const big = own.reduce((a, c) => c.area > a.area ? c : a, own[0]); M.focus(big.c, own.length > 25 ? 1.5 : own.length > 6 ? 2.2 : 3); SE.play('select'); };
+  $('#home').onclick = goHome; $('#mine').onclick = goHome;
   $('#list').onclick = () => listModal(hi, c => { select(c); M.focus(c, 4); });
   const nt = $('#note'); if (nt) setTimeout(() => nt.remove(), 3500);
   if (focusC && mine(focusC) && focusC !== g.me) M.flashAt(focusC);

@@ -23,6 +23,7 @@ const URL = process.argv[2] || 'http://localhost:5431/';
     const picked = await p.isVisible('#startHere'); ok('地図タップで国', picked);
     if (picked) await tap('#startHere'); else { await p.evaluate(() => { S.g = newGame('jp', 'green', 0, 'normal'); save(); mapScreen(); }); await p.waitForTimeout(800); }
     await p.waitForTimeout(1200); bad.push(...await cover());
+    await tap('#mine'); ok('自分の国ボタン', await p.isVisible('.mapcv'));
     await tap('#list'); ok('リスト', await p.isVisible('.lrow')); await tap('.lrow'); ok('カード', await p.isVisible('#atk'));
     await tap('#atk'); ok('じゅんび', await p.isVisible('#fight')); bad.push(...await cover());
     const c0 = await p.evaluate(() => G().army.inf); await tap('.buy[data-t=inf][data-n="1"]'); ok('買う', (await p.evaluate(() => G().army.inf)) === c0 + 1);
