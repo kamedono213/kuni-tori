@@ -15,7 +15,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.3</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.4</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -41,7 +41,7 @@ function howTo() {
 function setupScreen() {
   const st = { color: 'red', diff: 1, mode: 'normal' };
   const draw = () => {
-    show(`<div class="phead"><button id="back" class="btn sm">← もどる</button><b>じゅんび</b></div>
+    show(`<div class="phead"><button id="back" class="btn sm" data-noconfirm>← もどる</button><b>じゅんび</b></div>
       <div class="setup">
       <div class="sbox"><b>自分の 色</b><div class="opts">${Object.entries(COLORS).map(([k, c]) => `<button class="opt ${st.color === k ? 'on' : ''}" data-col="${k}"><img src="${unitPic('inf', k)}" alt=""><img src="${unitPic('tank', k)}" alt=""><span>${c.name}</span></button>`).join('')}</div></div>
       <div class="sbox"><b>むずかしさ</b><div class="opts">${DIFF.map((d, i) => `<button class="opt ${st.diff === i ? 'on' : ''}" data-diff="${i}"><span>${d.name}</span><small>${d.note}</small></button>`).join('')}</div></div>
@@ -59,7 +59,7 @@ function setupScreen() {
 // はじめる 国を 地図で えらぶ
 function pickStart(st) {
   show(`<div class="mapbox" id="mb"></div>
-    <div class="hud top"><button id="back" class="btn sm">← もどる</button><b class="hmsg">はじめる 国を タップ</b></div>
+    <div class="hud top"><button id="back" class="btn sm" data-noconfirm>← もどる</button><b class="hmsg">はじめる 国を タップ</b></div>
     <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button></div>
     <div class="card" id="card" hidden></div>`, 'is-map');
   let sel = null;
@@ -132,7 +132,7 @@ function shopScreen(target) {
   const f = target ? foeOf(target) : null;
   const draw = () => {
     const od = f ? oddsOf(f.V, f.tier) : null;
-    show(`<div class="phead"><button id="back" class="btn sm">← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
+    show(`<div class="phead"><button id="back" class="btn sm" data-noconfirm>← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
       <div class="shop ${target ? 'two' : ''}">
       ${target ? `<div class="vs">
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
