@@ -73,7 +73,7 @@ function applyResult(c, foe, res, defend) {
       if (res.surrender) g.st.sur = (g.st.sur || 0) + 1;
       if (g.siege[c] < need) out.siege = { done: g.siege[c], need };
       else {
-        g.own[c] = g.me; delete g.hurt[c]; delete g.siege[c];
+        g.own[c] = g.me; delete g.hurt[c]; delete g.siege[c]; if (g.fail) delete g.fail[c];
         // 大国の 首都を おとすと、まわりの 小さい国が「なかまに なりたい」と 言ってくる(3つまで)
         if (foe.tier >= 2 && foe.owner === c) for (const n of BY[c].nb.concat(BY[c].sea).map(k => CT[k]).filter(t => t.tier < 2 && !mine(t.c) && ownerOf(t.c) === t.c).sort((a, b) => (BY[c].nb.includes(b.k) - BY[c].nb.includes(a.k)) || a.rank - b.rank).slice(0, 3)) { g.own[n.c] = g.me; delete g.hurt[n.c]; out.join.push(n.c); g.st.join = (g.st.join || 0) + 1; }
         if (foe.tier >= 2 && foe.owner === c) g.st.cap = (g.st.cap || 0) + 1;
@@ -84,7 +84,7 @@ function applyResult(c, foe, res, defend) {
   } else {
     out.coins = Math.round(foe.V * 0.1); g.coins += out.coins;
     if (defend) g.own[c] = foe.owner;
-    else { let dv = 0, tv = 0; for (const t of UT) { dv += (res.deadR[t] || 0) * UNITS[t].cost; tv += (foe.army[t] || 0) * UNITS[t].cost; } g.hurt[c] = Math.min(0.6, (g.hurt[c] || 0) + 0.7 * dv / Math.max(1, tv)); }
+    else { g.fail = g.fail || {}; g.fail[c] = (g.fail[c] || 0) + 1; let dv = 0, tv = 0; for (const t of UT) { dv += (res.deadR[t] || 0) * UNITS[t].cost; tv += (foe.army[t] || 0) * UNITS[t].cost; } g.hurt[c] = Math.min(0.6, (g.hurt[c] || 0) + 0.7 * dv / Math.max(1, tv)); }
   }
   if (defend && res.win) g.st.def = (g.st.def || 0) + 1;
   out.income = income(); g.coins += out.income;

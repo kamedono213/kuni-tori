@@ -431,7 +431,7 @@ function applyResult(c, foe, res, defend) {
       if (res.surrender) g.st.sur = (g.st.sur || 0) + 1;
       if (g.siege[c] < need) out.siege = { done: g.siege[c], need };
       else {
-        g.own[c] = g.me; delete g.hurt[c]; delete g.siege[c];
+        g.own[c] = g.me; delete g.hurt[c]; delete g.siege[c]; if (g.fail) delete g.fail[c];
         // 大国の 首都を おとすと、まわりの 小さい国が「なかまに なりたい」と 言ってくる(3つまで)
         if (foe.tier >= 2 && foe.owner === c) for (const n of BY[c].nb.concat(BY[c].sea).map(k => CT[k]).filter(t => t.tier < 2 && !mine(t.c) && ownerOf(t.c) === t.c).sort((a, b) => (BY[c].nb.includes(b.k) - BY[c].nb.includes(a.k)) || a.rank - b.rank).slice(0, 3)) { g.own[n.c] = g.me; delete g.hurt[n.c]; out.join.push(n.c); g.st.join = (g.st.join || 0) + 1; }
         if (foe.tier >= 2 && foe.owner === c) g.st.cap = (g.st.cap || 0) + 1;
@@ -442,7 +442,7 @@ function applyResult(c, foe, res, defend) {
   } else {
     out.coins = Math.round(foe.V * 0.1); g.coins += out.coins;
     if (defend) g.own[c] = foe.owner;
-    else { let dv = 0, tv = 0; for (const t of UT) { dv += (res.deadR[t] || 0) * UNITS[t].cost; tv += (foe.army[t] || 0) * UNITS[t].cost; } g.hurt[c] = Math.min(0.6, (g.hurt[c] || 0) + 0.7 * dv / Math.max(1, tv)); }
+    else { g.fail = g.fail || {}; g.fail[c] = (g.fail[c] || 0) + 1; let dv = 0, tv = 0; for (const t of UT) { dv += (res.deadR[t] || 0) * UNITS[t].cost; tv += (foe.army[t] || 0) * UNITS[t].cost; } g.hurt[c] = Math.min(0.6, (g.hurt[c] || 0) + 0.7 * dv / Math.max(1, tv)); }
   }
   if (defend && res.win) g.st.def = (g.st.def || 0) + 1;
   out.income = income(); g.coins += out.income;
@@ -783,11 +783,13 @@ function makeWar(opt) {
 // 「やさしい」: 自分の 始めの 兵が 多い・白い 街の 兵が 少ない・てきが ゆっくり
 const EASE = { adv: 1.1, slow: 1.15, grow: 0.9 };
 // この国の バトルの むずかしさ(てきの かしこさ・始めの 街の 数・自分の 始めの 兵)
+// おなじ 国に 3回 つづけて 負けたら、おうえんの 兵が すこしずつ ふえる(行きどまりに ならない ように)
+const helpOf = (c, defend) => defend ? 0 : clamp((((G().fail || {})[c] || 0) - 2) * 0.12, 0, 1.2);
 function warSetup(c, f, defend) {
   const g = G(), h = defend ? 0 : g.hurt[c] || 0, r = myValue() / Math.max(1, f.V), t = BY[f.owner].tier;
   const lvl = clamp([0, 0.8, 1.4][t - 1] + (BY[c].rank > 0.6 ? 0.3 : 0) + [-0.5, 0.1, 0.8][g.diff] + Math.min(0.8, myCount() / 75) - h * 1.5, 0, 3);
   const n = myCount(); // 新しい ことは すこしずつ: 2か国めから 特別な 街、5か国から 性格、8か国から 天気(wxOf)
-  return { c, lvl, noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
+  return { c, lvl, noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) + helpOf(c, defend) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
 }
 
 // ---------- 兵・戦車の 絵(自作。キャンバスに 図形で 描く)と バトルの 画面
@@ -1484,7 +1486,7 @@ function shopScreen(target) {
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${(myCount() < 2 ? [] : spotsOf(target)).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p>${pers ? `<p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>` : ''}${f.tier >= 2 && ownerOf(target) === target ? '<p class="bossl">🏰🏰 首都が 2つ ある 大国戦!</p>' : ''}${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${(myCount() < 2 ? [] : spotsOf(target)).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p>${pers ? `<p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>` : ''}${f.tier >= 2 && ownerOf(target) === target ? '<p class="bossl">🏰🏰 首都が 2つ ある 大国戦!</p>' : ''}${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}${target && helpOf(target) ? '<p class="bossl hlp">💪 おうえんの 兵が きてくれた!</p>' : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}

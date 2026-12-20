@@ -188,9 +188,11 @@ function makeWar(opt) {
 // 「やさしい」: 自分の 始めの 兵が 多い・白い 街の 兵が 少ない・てきが ゆっくり
 const EASE = { adv: 1.1, slow: 1.15, grow: 0.9 };
 // この国の バトルの むずかしさ(てきの かしこさ・始めの 街の 数・自分の 始めの 兵)
+// おなじ 国に 3回 つづけて 負けたら、おうえんの 兵が すこしずつ ふえる(行きどまりに ならない ように)
+const helpOf = (c, defend) => defend ? 0 : clamp((((G().fail || {})[c] || 0) - 2) * 0.12, 0, 1.2);
 function warSetup(c, f, defend) {
   const g = G(), h = defend ? 0 : g.hurt[c] || 0, r = myValue() / Math.max(1, f.V), t = BY[f.owner].tier;
   const lvl = clamp([0, 0.8, 1.4][t - 1] + (BY[c].rank > 0.6 ? 0.3 : 0) + [-0.5, 0.1, 0.8][g.diff] + Math.min(0.8, myCount() / 75) - h * 1.5, 0, 3);
   const n = myCount(); // 新しい ことは すこしずつ: 2か国めから 特別な 街、5か国から 性格、8か国から 天気(wxOf)
-  return { c, lvl, noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
+  return { c, lvl, noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) + helpOf(c, defend) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
 }
