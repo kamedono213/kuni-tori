@@ -20,18 +20,21 @@ const BSE = (() => {
 
 // 兵・戦車・大砲・ヘリ・船の 絵は「いらすとや」の 素材(https://www.irasutoya.com/ 規約: 非商用は 無料・加工OK)。
 // 自分の 色(赤・青・緑)と てき(灰色)は、迷彩の 緑の 部分の 色を 変えて 作る
-const SPR_SRC = { inf: { f: 'img/inf.png', face: 1, h: 58 }, tank: { f: 'img/tank.png', face: -1, h: 50 }, art: { f: 'img/art.png', face: -1, h: 46 }, heli: { f: 'img/heli.png', face: -1, h: 48 }, ship: { f: 'img/ship.png', face: -1, h: 44 } };
+const SPR_SRC = { inf: { f: 'img/inf.png', face: 1, h: 58 }, tank: { f: 'img/tank.png', face: -1, h: 50 }, art: { f: 'img/art.png', face: -1, h: 46 }, heli: { f: 'img/heli.png', face: -1, h: 48 }, ship: { f: 'img/ship.png', face: -1, h: 44 }, jet: { f: 'img/jet.png', face: -1, h: 40, tint: true } }; // 戦闘機: いらすとや「戦闘機のイラスト」(灰色の 体に 色を つける)
 const SPR = {}; // SPR[type][色の名前] = canvas
 const SPR_HUE = { red: 2, blue: 218, green: null, enemy: 'khaki', dead: 'gray' };
-function recolor(img, mode) {
+const hsl2rgb = (h, s, l) => { const c = (1 - Math.abs(2 * l - 1)) * s, X = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2; const [a, b, d] = h < 60 ? [c, X, 0] : h < 120 ? [X, c, 0] : h < 180 ? [0, c, X] : h < 240 ? [0, X, c] : h < 300 ? [X, 0, c] : [c, 0, X]; return [(a + m) * 255, (b + m) * 255, (d + m) * 255]; };
+function recolor(img, mode, tint) {
   const H = 160, W = Math.round(img.naturalWidth * H / img.naturalHeight), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const x = cv.getContext('2d'); x.drawImage(img, 0, 0, W, H);
-  if (mode === null) return cv;
+  if (mode === null && !tint) return cv;
   const d = x.getImageData(0, 0, W, H), p = d.data;
   for (let i = 0; i < p.length; i += 4) {
     if (!p[i + 3]) continue;
     const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
     if (mode === 'gray') { const v = (0.3 * r + 0.59 * g + 0.11 * b) * 200; p[i] = p[i + 1] = p[i + 2] = v; continue; }
+    if (tint && mode !== 'gray' && dd < 0.12 && l > 0.3 && l < 0.85) { const q = hsl2rgb(mode === null ? 125 : mode === 'khaki' ? 38 : mode, mode === 'khaki' ? 0.25 : 0.55, l * 0.9); p[i] = q[0]; p[i + 1] = q[1]; p[i + 2] = q[2]; continue; }
+    if (mode === null) continue;
     if (dd < 0.06) continue;
     const s = dd / (1 - Math.abs(2 * l - 1) || 1);
     let h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h *= 60; if (h < 0) h += 360;
@@ -45,7 +48,7 @@ function recolor(img, mode) {
   x.putImageData(d, 0, 0); return cv;
 }
 const SPRITES_READY = Promise.all(Object.entries(SPR_SRC).map(([t, s]) => new Promise(res => {
-  const im = new Image(); im.onload = () => { SPR[t] = {}; for (const k in SPR_HUE) SPR[t][k] = recolor(im, SPR_HUE[k]); res(); }; im.onerror = () => res(); im.src = s.f;
+  const im = new Image(); im.onload = () => { SPR[t] = {}; for (const k in SPR_HUE) SPR[t][k] = recolor(im, SPR_HUE[k], s.tint); res(); }; im.onerror = () => res(); im.src = s.f;
 })));
 // 絵を 足もと(x, y)に 置く。dir=1 で 右向き
 function drawSpr(ctx, t, key, x, y, s, dir, rot, alpha, mid) {
@@ -77,7 +80,15 @@ function drawHeli(ctx, x, y, s, dir, col, t, fire, dead) {
   const w = drawSpr(ctx, 'heli', colKey(col), x, y + (dead ? dead * 120 : Math.sin(t * 3 + x) * 3), s, dir, dead ? dead * 2 : 0, dead ? Math.max(0, 1 - dead * 1.2) : 1, true);
   if (fire && w) flash(ctx, x + dir * w * 0.5, y + 6, 4);
 }
-const DRAW = { inf: drawInf, tank: drawTank, art: drawArt, heli: drawHeli };
+function drawJet(ctx, x, y, s, dir, col, t, fire, dead) {
+  const w = drawSpr(ctx, 'jet', colKey(col), x, y + (dead ? dead * 140 : Math.sin(t * 2 + x) * 4), s, dir, dead ? dead * 1.5 : 0, dead ? Math.max(0, 1 - dead * 1.2) : 1, true);
+  if (fire && w) flash(ctx, x + dir * w * 0.5, y + 4, 4);
+}
+function drawElite(ctx, x, y, s, dir, col, t, fire, dead) {
+  drawInf(ctx, x, y, s * 1.12, dir, col, t, fire, dead);
+  if (!dead) { ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⭐', x, y - SPR_SRC.inf.h * s * 1.12 - 4); }
+}
+const DRAW = { inf: drawInf, tank: drawTank, art: drawArt, heli: drawHeli, jet: drawJet, elite: drawElite };
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
 // キャンバスを 箱に 合わせる(W×H の 絵を 入るだけ 大きく)
@@ -107,14 +118,17 @@ function battleScreen(opt) {
       <div class="bmid"><b class="btitle">${esc(opt.title)}</b><div class="tbar"><i id="tb"></i></div></div>
       <div class="bside r"><b id="cR"></b>${flagImg(opt.foe, 'bfl')}</div></div>
     <div class="bstage" id="stage"></div>
-    <div class="bfoot"><button class="btn sm" id="quit">🏳️ にげる</button><button class="btn sm" id="spd">⏩ はやさ ×${battleSpeed}</button></div>`, 'is-battle');
+    <div class="bfoot"><button class="btn sm" id="quit">🏳️ にげる</button><button class="btn sm sp" id="spAir">✈️ くうしゅう</button><button class="btn sm sp" id="spHelp">📣 えんぐん</button><button class="btn sm" id="spd">⏩ ×${battleSpeed}</button></div>`, 'is-battle');
   const st = makeStage($('#stage'), 800, 400), ctx = st.ctx;
   const B = makeBattle(opt.my, opt.en);
   B.onShot = t => BSE.shot(t); B.onBoom = b => BSE.boom(b);
   const myCol = COLORS[opt.myCol] || COLORS.red;
   let over = 0, sent = false;
-  $('#spd').onclick = () => { battleSpeed = battleSpeed === 1 ? 2 : battleSpeed === 2 ? 4 : 1; $('#spd').textContent = `⏩ はやさ ×${battleSpeed}`; SE.play('select'); };
+  $('#spd').onclick = () => { battleSpeed = battleSpeed === 1 ? 2 : battleSpeed === 2 ? 4 : 1; $('#spd').textContent = `⏩ ×${battleSpeed}`; SE.play('select'); };
   $('#quit').onclick = () => opt.done(null);
+  // ひっさつは 1回だけ(くうしゅう: てきが あつまった 時が ねらいめ / えんぐん: なかまが へった 時に)
+  const useSp = k => { if (B.end || B.usedSp) return; B.usedSp = k; B.special(k); SE.play(k === 'air' ? 'clear' : 'star'); $('#spAir').disabled = $('#spHelp').disabled = true; };
+  $('#spAir').onclick = () => useSp('air'); $('#spHelp').onclick = () => useSp('help');
   const count = s => B.sp.filter(a => a.s === s && a.alive).reduce((n, a) => n + Math.ceil(a.k * a.hp / a.max), 0);
   SE.play('start');
   const stop = loop((dt, T) => {
@@ -127,9 +141,10 @@ function battleScreen(opt) {
   cleanup = () => { stop(); st.stop(); };
   function draw(T) {
     // そら・やま・じめん
-    const g = ctx.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, '#8fd0ff'); g.addColorStop(0.45, '#d8f0ff'); g.addColorStop(0.46, '#9ccf6a'); g.addColorStop(1, '#6fae45');
+    const TC = { cold: ['#b9d7ef', '#eef6ff', '#f4f8fb', '#d6e4ee', '#c9d6e2'], desert: ['#ffd9a0', '#fff1d6', '#f0d28c', '#d9b25e', '#d8b77a'], mount: ['#9ccdf2', '#e2f1fb', '#a9c77c', '#7f9f55', '#8c8f99'] }[opt.terrain] || ['#8fd0ff', '#d8f0ff', '#9ccf6a', '#6fae45', '#7fb889'];
+    const g = ctx.createLinearGradient(0, 0, 0, 400); g.addColorStop(0, TC[0]); g.addColorStop(0.45, TC[1]); g.addColorStop(0.46, TC[2]); g.addColorStop(1, TC[3]);
     ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 400);
-    ctx.fillStyle = '#7fb889'; ctx.beginPath(); ctx.moveTo(0, 185); for (let x = 0; x <= 800; x += 40) ctx.lineTo(x, 172 + Math.sin(x * 0.013) * 14 + Math.sin(x * 0.041) * 6); ctx.lineTo(800, 190); ctx.fill();
+    const mh = opt.terrain === 'mount' ? 4 : 1; ctx.fillStyle = TC[4]; ctx.beginPath(); ctx.moveTo(0, 185); for (let x = 0; x <= 800; x += 40) ctx.lineTo(x, 172 - (mh - 1) * 20 + (Math.sin(x * 0.013) * 14 + Math.sin(x * 0.041) * 6) * mh); ctx.lineTo(800, 190); ctx.fill();
     if (opt.sea) { ctx.fillStyle = '#4aa3df'; ctx.beginPath(); ctx.moveTo(0, 180); ctx.lineTo(120, 180); ctx.quadraticCurveTo(80, 300, 140, 400); ctx.lineTo(0, 400); ctx.fill(); ctx.fillStyle = '#f2e3a6'; ctx.beginPath(); ctx.moveTo(120, 180); ctx.lineTo(150, 180); ctx.quadraticCurveTo(110, 300, 175, 400); ctx.lineTo(140, 400); ctx.quadraticCurveTo(80, 300, 120, 180); ctx.fill(); drawShip(ctx, 50, 250, T, myCol); drawShip(ctx, 40, 350, T + 1, myCol); }
     ctx.fillStyle = 'rgba(0,0,0,.06)'; for (let i = 0; i < 18; i++) { ctx.beginPath(); ctx.ellipse((i * 97) % 800, 220 + (i * 53) % 170, 18, 5, 0, 0, 7); ctx.fill(); }
     // ユニット(奥から 手前へ)
@@ -146,6 +161,8 @@ function battleScreen(opt) {
       ctx.fillStyle = sh.art ? '#333' : '#ffcf3a'; ctx.beginPath(); ctx.arc(x, y, sh.art ? 4.5 : 2.5, 0, 7); ctx.fill();
     }
     for (const b of B.booms) { const r = (b.big ? 34 : 12) * (0.4 + b.t * 1.4); ctx.fillStyle = `rgba(255,${150 + b.t * 150 | 0},60,${1 - b.t / 0.6})`; ctx.beginPath(); ctx.arc(b.x, b.y - 6, r, 0, 7); ctx.fill(); }
+    if (B.air) { B.air.t += 1 / 60; if (B.air.t < 1.5) for (let i = 0; i < 3; i++) drawSpr(ctx, 'jet', colKey(myCol), -80 + B.air.t * 700 + i * 50, 60 + i * 25, 1, 1, 0, 1, true); }
+    if (B.help) { B.help.t += 1 / 60; if (B.help.t < 2) { ctx.font = '900 30px "M PLUS Rounded 1c",sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText('なかまが きた!', 200, 120); ctx.fillStyle = '#fff'; ctx.fillText('なかまが きた!', 200, 120); } }
     if (B.end) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 150, 800, 100); ctx.font = '900 56px "M PLUS Rounded 1c",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; const tx = B.end.win ? 'かった!' : 'まけた…'; ctx.strokeText(tx, 400, 200); ctx.fillStyle = B.end.win ? '#ffd84a' : '#cfd8ff'; ctx.fillText(tx, 400, 200); }
   }
 }

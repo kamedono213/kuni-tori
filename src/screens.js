@@ -3,7 +3,7 @@ const checkAch = () => {}; // (cloud.js から よばれる。じっせきは �
 const unitPics = {};
 function unitPic(t, color) {
   const k = t + color; if (unitPics[k]) return unitPics[k];
-  const cv = SPR[t] && SPR[t][COLORS[color] ? color : 'enemy']; if (!cv) return '';
+  const st = t === 'elite' ? 'inf' : t, cv = SPR[st] && SPR[st][COLORS[color] ? color : 'enemy']; if (!cv) return '';
   return (unitPics[k] = cv.toDataURL());
 }
 const nameOf = c => esc(BY[c].n);
@@ -15,7 +15,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.4</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.5</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -79,12 +79,12 @@ function pickStart(st) {
 // メインの 地図
 let lastFocus = null;
 function mapScreen(note, focusC) {
-  const g = G();
+  const g = fixG(G());
   if (myCount() >= CT.length) return clearScreen();
   const hi = attackable();
   show(`<div class="mapbox" id="mb"></div>
     <div class="hud top"><button id="quit" class="btn sm">🏠</button>
-      <button class="stat sbtn" id="mine">${flagImg(g.me, 'ifl')}自分の国 <b>${myCount()}</b>/${CT.length}</button><span class="stat">🪙<b>${fmt(g.coins)}</b></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
+      <button class="stat sbtn" id="mine">${flagImg(g.me, 'ifl')}自分の国 <b>${myCount()}</b>/${CT.length}</button><span class="stat">🪙<b>${fmt(g.coins)}</b><small class="inc">+${fmt(income())}/ターン</small></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
       <button class="btn sm" id="shop">🛒 ぐんび</button></div>
     <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button><button class="btn zb" id="home">🎯</button></div>
     <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}</button>
@@ -108,13 +108,20 @@ function mapScreen(note, focusC) {
     else {
       const f = foeOf(c), od = oddsOf(f.V, f.tier);
       el.innerHTML = `${flagImg(o, 'cfl')}<div class="cinfo"><b>${nameOf(c)}</b> ${tierTag(o)}${o !== c ? `<small>いまは ${nameOf(o)}の 国</small>` : ''}
-        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small></div>
+        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small><small>${traitTags(c, f)}</small></div>
         ${via ? `<button class="btn main" id="atk">⚔️ せめる</button>` : `<button class="btn" id="cx">まだ とおい</button>`}`;
       if (via) $('#atk').onclick = () => { SE.play('ok'); shopScreen(c); };
     }
     const cx = $('#cx'); if (cx) cx.onclick = () => { el.hidden = true; M.set('sel', null); };
   }
   loadFlags(CT.map(c => c.c)).then(() => M.redraw());
+}
+function traitTags(c, f) {
+  const a = [];
+  if (f && f.need > 1) a.push(`🏰 首都まで あと ${f.need - f.siege}回`);
+  if (TERRAIN[c]) a.push(TERR_NAME[TERRAIN[c]] + '(守りが つよい)');
+  if (OIL.has(c)) a.push('🛢️ 石油(コイン 多め)');
+  return a.join(' ');
 }
 function listModal(hi, onPick) {
   const rows = [...hi.keys()].map(c => { const f = foeOf(c); return { c, f, od: oddsOf(f.V, f.tier), via: hi.get(c) }; }).sort((a, b) => a.f.V - b.f.V);
@@ -138,11 +145,11 @@ function shopScreen(target) {
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}<p class="tip">💡 ${tipOf(f)}</p>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}
-      <div class="units">${UT.map(t => { const u = UNITS[t], lv = g.lv[t], uc = upCost(t, lv); return `<div class="urow">
+      <div class="units">${UT.filter(t => !UNITS[t].nobuy || g.army[t]).map(t => { const u = UNITS[t], lv = g.lv[t], uc = upCost(t, lv); if (u.nobuy) return `<div class="urow"><img class="upic" src="${unitPic(t, g.color)}" alt=""><div class="uinfo"><b>${u.name} <span class="cnt">×${fmt(g.army[t])}</span></b><small>${u.note}</small></div></div>`; return `<div class="urow">
         <img class="upic" src="${unitPic(t, g.color)}" alt=""><div class="uinfo"><b>${u.name} <span class="cnt">×${fmt(g.army[t])}</span> <span class="lv">Lv${lv}</span></b><small>${u.note}</small></div>
         <div class="ubtn"><button class="btn sm buy" data-t="${t}" data-n="1" ${g.coins < u.cost ? 'disabled' : ''}>+1<small>🪙${u.cost}</small></button><button class="btn sm buy" data-t="${t}" data-n="10" ${g.coins < u.cost * 10 ? 'disabled' : ''}>+10<small>🪙${u.cost * 10}</small></button><button class="btn sm up" data-t="${t}" ${lv >= 10 || g.coins < uc ? 'disabled' : ''}>⬆️強化<small>${lv >= 10 ? 'MAX' : '🪙' + fmt(uc)}</small></button></div></div>`; }).join('')}</div>
       </div>`, 'is-page shopp');
@@ -157,9 +164,16 @@ function shopScreen(target) {
   SPRITES_READY.then(draw);
 }
 
+// どれを 買うと よいか(てきに 多い 兵に つよい 兵)
+function tipOf(f) {
+  const main = UT.filter(t => f.army[t]).sort((a, b) => f.army[b] * UNITS[b].cost - f.army[a] * UNITS[a].cost)[0];
+  if (!main) return 'てきは ほとんど いない!';
+  const c = counterOf(main).map(t => UNITS[t].name);
+  return `てきは ${UNITS[main].name}が 多い → ${c.join('・') || '歩兵'}が つよいよ`;
+}
 function fight(target, f, sea) {
   const g = G();
-  battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv }, en: f, sea, myCol: g.color, title: `${BY[target].n}へ しんげき!`, done: res => {
+  battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv }, en: f, sea, terrain: f.terrain, myCol: g.color, title: f.need > 1 ? `${BY[target].n}の 首都へ(${f.siege + 1}/${f.need})` : `${BY[target].n}へ しんげき!`, done: res => {
     if (!res) { mapScreen('にげて きた', target); return; }
     const out = applyResult(target, f, res, false);
     resultModal(out, target, f);
@@ -169,20 +183,25 @@ function lostCap(o) { return UT.filter(t => o[t]).map(t => `${UNITS[t].name}${o[
 function resultModal(out, target, f, defend) {
   if (out.win) SE.play(defend ? 'clear' : 'perfect'); else SE.play('over');
   show('<div class="mapbox"></div>', 'is-map');
-  const head = defend ? (out.win ? `🛡️ ${BY[target].n}を まもった!` : `${BY[target].n}を とられた…`) : out.win ? `🎉 ${BY[target].n}を とった!` : `まけた… ${BY[target].n}は とれなかった`;
+  const fullWin = out.win && !out.siege;
+  const head = out.siege ? `🏰 ${BY[target].n}の 首都に せまった!(${out.siege.done}/${out.siege.need})` : defend ? (out.win ? `🛡️ ${BY[target].n}を まもった!` : `${BY[target].n}を とられた…`) : out.win ? `🎉 ${BY[target].n}を とった!` : `まけた… ${BY[target].n}は とれなかった`;
   const body = [
     out.win && lostCap(out.cap) ? `<p>🙋 ほりょが なかまに: <b>${lostCap(out.cap)}</b></p>` : '',
+    out.siege ? `<p>あと ${out.siege.need - out.siege.done}回 勝つと 首都が おちる!</p>` : '',
+    out.join.length ? `<p>🤝 ${out.join.map(c => BY[c].n).join('・')}が「なかまに なりたい!」と 言ってきた!</p>` : '',
+    out.cont.map(r => `<p>🏆 ${REG[r]}を ぜんぶ とった! ボーナス 🪙500・戦闘機2・エリート兵10</p>`).join(''),
     out.coins ? `<p>🪙 コイン +${fmt(out.coins)}</p>` : '',
+    out.income ? `<p>💰 今ターンの 収入 +${fmt(out.income)}</p>` : '',
     lostCap(out.lost) ? `<p class="kn">けがで ぬけた 兵: ${lostCap(out.lost)}</p>` : '',
-    !out.win && !defend ? '<p class="kn">てきも へっているよ。兵を ふやして もういちど!</p>' : '',
-    out.win && f.tier >= 2 && !defend ? '<p>⭐ 大国に 勝った! ほりょが たくさん!</p>' : '',
+    !out.win && !defend ? '<p class="kn">生きのこった 兵は みんな もどってきた。てきも へっているよ。もういちど!</p>' : '',
+    out.win && f.tier >= 2 && !defend ? '<p>⭐ 大国に 勝った! ほりょは エリート兵に なったよ</p>' : '',
     out.help ? '<p class="kn">兵が いなくなったので 3にん かけつけて くれた</p>' : '',
   ].join('');
   ask(`<b class="rh">${head}</b>${body}`, out.win && !defend ? '地図へ' : 'OK', '').then(() => {
     if (myCount() >= CT.length) return clearScreen();
     const inv = !defend && out.win ? pickInvasion() : null;
     if (inv) return invasion(inv, target);
-    mapScreen(null, target);
+    mapScreen(out.income ? `💰 今ターンの 収入 +${fmt(out.income)}` : null, target);
   });
 }
 function invasion(inv, last) {

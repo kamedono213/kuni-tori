@@ -33,7 +33,7 @@ function play(me, diff) {
   for (let i = 0; i < 3000 && myCount() < COUNTRIES.length; i++) {
     const g = G();
     // 強化 → 兵
-    for (const t of ['inf', 'tank', 'art']) while (g.lv[t] < 10 && upCost(t, g.lv[t]) < g.coins * 0.25) upgrade(t);
+    for (const t of ['inf', 'tank', 'art', 'jet']) while (g.lv[t] < 10 && upCost(t, g.lv[t]) < g.coins * 0.25) upgrade(t);
     while (g.coins >= 45) { if (g.coins >= 70 && Math.random() < 0.2) buy('art', 1); else if (Math.random() < 0.5) buy('tank', 1); else buy('inf', 1); }
     while (g.coins >= 10) buy('inf', 1);
     const at0 = [...attackable().keys()].map(c => ({ c, f: foeOf(c) })).sort((a, b) => a.f.V - b.f.V); const pick = RANDOM ? at0[Math.floor(Math.random() * at0.length)] : at0[0]; const at = pick; odd[oddsOf(at.f.V, at.f.tier).k]++;
