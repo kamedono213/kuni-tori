@@ -138,7 +138,7 @@ button { font: inherit; color: inherit; }
 // 新しい版が入ったら自動で読みなおす。アプリにもどってきたときも 新しい版がないか たしかめる
 if ('serviceWorker' in navigator) window.addEventListener('load', () => {
   const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').then(r => { r.update(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update(); }); }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(r => { r.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); }); }).catch(() => {});
   let done = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
 });
