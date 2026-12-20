@@ -28,12 +28,18 @@ const URL = process.argv[2] || 'http://localhost:5431/';
     await tap('#atk'); ok('じゅんび', await p.isVisible('#fight')); bad.push(...await cover());
     const c0 = await p.evaluate(() => G().army.inf); await tap('.buy[data-t=inf][data-n="1"]'); ok('買う', (await p.evaluate(() => G().army.inf)) === c0 + 1);
     await tap('.up[data-t=inf]'); ok('強化', await p.evaluate(() => G().lv.inf === 2));
-    await tap('#fight'); await p.waitForTimeout(2500);
-    const n0 = await p.$eval('.ub[data-t] span', e => +e.textContent.replace(/,/g, '')); await tap('.ub[data-t]'); await p.waitForTimeout(300);
-    ok('出撃', (await p.$eval('.ub[data-t] span', e => +e.textContent.replace(/,/g, ''))) < n0);
-    await tap('#spAir'); ok('ひっさつ', await p.evaluate(() => document.querySelector('#spHelp').disabled)); await tap('#auto'); await tap('#spd'); await tap('#spd'); ok('バトル', await p.isVisible('.bstage canvas')); bad.push(...await cover());
+    bad.push(...await cover()); const ck = await p.$('.ck[data-d="-1"]:not([disabled])'); if (ck) { const n0 = await p.evaluate(() => cardsNow().length); await ck.tap(); await p.waitForTimeout(300); ok('札を へらす', (await p.evaluate(() => cardsNow().length)) === n0 - 1); await tap('.ck[data-d="1"]:not([disabled])'); }
+    await tap('#fight'); await p.waitForTimeout(1500); bad.push(...await cover());
+    // タップ→タップで 送る
+    const q = await p.evaluate(() => { const { W, P } = WARDBG, r = document.querySelector('.wcv').getBoundingClientRect(), s = W.N.find(n => n.own === 1), d = s.nb.find(k => W.N[k].own !== 1); return [s.i, d].map(i => [P()[i][0] + r.left, P()[i][1] + r.top]); });
+    await p.touchscreen.tap(...q[0]); await p.waitForTimeout(200); await p.touchscreen.tap(...q[1]); await p.waitForTimeout(300); ok('タップで進軍', await p.evaluate(() => WARDBG.W.sent[1] > 0));
+    if (await p.$('.wcard')) { await tap('.wcard'); ok('札', await p.evaluate(() => !!document.querySelector('.wcard.on'))); await tap('.wcard'); }
+    await tap('#quit'); ok('にげる?', await p.isVisible('#askN')); const t1 = await p.evaluate(() => WARDBG.W.T); await p.waitForTimeout(500); ok('とまる', t1 === await p.evaluate(() => WARDBG.W.T)); await tap('#askN');
+    // うらに まわって もどっても つづく(そのあいだ 時間は すすまない)
+    const hid = v => p.evaluate(v => Object.defineProperty(document, 'hidden', { value: v, configurable: true }), v), WT = () => p.evaluate(() => WARDBG.W.T);
+    await hid(true); await p.waitForTimeout(150); const t2 = await WT(); await p.waitForTimeout(1500); const t3 = await WT(); await hid(false); await p.waitForTimeout(700); const t4 = await WT(); ok('うらで とまり もどると つづく(' + [t2, t3, t4].map(v => v.toFixed(1)).join('→') + ')', t3 === t2 && t4 > t3 && t4 < t3 + 1.2);
     await p.screenshot({ path: `shots/tap-battle-${w}.png` });
-    await p.waitForSelector('#askY', { timeout: 90000 }); ok('けっか', true); await tap('#askY');
+    await p.waitForSelector('#askY', { timeout: 110000 }); ok('けっか', true); await tap('#askY');
     await p.waitForTimeout(800); ok('地図にもどる', await p.isVisible('.mapcv') || await p.isVisible('#askY'));
     // もどる 確認(画面の 🏠 と スマホの 戻る)
     if (await p.isVisible('#askY')) await tap('#askY');

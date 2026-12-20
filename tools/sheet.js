@@ -1,0 +1,3 @@
+// shots/ の 絵を 1枚に ならべる。実行: node tools/sheet.js 名前 名前 …
+const { chromium } = require('C:/Users/user/Desktop/自作ゲーム/2_カードゲーム/DigimonCard/node_modules/playwright'), fs = require('fs');
+(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1500, height: 1500 } }); await p.setContent('<body style="margin:0;background:#888">' + process.argv.slice(2).map(n => `<img style="height:${/667|870/.test(n) ? 340 : 740}px;margin:4px" src="data:image/png;base64,${fs.readFileSync('shots/' + n + '.png').toString('base64')}">`).join('')); await p.screenshot({ path: 'shots/sheet.png' }); await b.close(); })();

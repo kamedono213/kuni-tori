@@ -50,13 +50,20 @@ function makeMap(box, opt) {
   const ctx = cv.getContext('2d'), hit = document.createElement('canvas').getContext('2d');
   let W = 0, H = 0, dpr = 1, s = 1, ox = 0, oy = 0, minS = 0.1, dirty = true, moving = 0, alive = true, raf = 0;
   const M = { hi: opt.hi || new Map(), sel: opt.sel || null, flash: null };
-  let empire = null, empBB = null, empKey = '';
+  let empire = null, comps = [], empKey = '';
   function buildEmpire() {
     const g = G(); if (!g) { empire = null; return; }
     const own = CT.filter(c => mine(c.c)), key = own.map(c => c.k).join(',');
     if (key === empKey) return; empKey = key;
-    empire = new Path2D(); empBB = [1e9, 1e9, -1e9, -1e9];
-    for (const c of own) { if (PATHS[c.k]) empire.addPath(PATHS[c.k]); empBB = [Math.min(empBB[0], c.bb[0]), Math.min(empBB[1], c.bb[1]), Math.max(empBB[2], c.bb[2]), Math.max(empBB[3], c.bb[3])]; }
+    // かたまりごとに 国旗を 1枚。はなれた 大陸の 国が 旗の はしの 1色だけに ならない ように。大きい かたまりは 旗を くりかえして、どこを 見ても 模様が 見える ように
+    empire = new Path2D(); comps = []; const left = new Set(own.map(c => c.k));
+    while (left.size) {
+      const k0 = left.values().next().value, q = [k0], bb = [1e9, 1e9, -1e9, -1e9], p = new Path2D(); let one = [0, 0]; left.delete(k0);
+      while (q.length) { const c = CT[q.pop()]; if (PATHS[c.k]) { p.addPath(PATHS[c.k]); empire.addPath(PATHS[c.k]); } bb[0] = Math.min(bb[0], c.bb[0]); bb[1] = Math.min(bb[1], c.bb[1]); bb[2] = Math.max(bb[2], c.bb[2]); bb[3] = Math.max(bb[3], c.bb[3]); one = [Math.max(one[0], c.bb[2] - c.bb[0]), Math.max(one[1], c.bb[3] - c.bb[1])]; for (const n of c.nb) if (left.has(n)) { left.delete(n); q.push(n); } }
+      // 旗 1枚の 大きさ: いちばん 大きい 国が 入る 大きさ(小さくても 120×80)を こえたら くりかえす
+      const w = Math.max(120, one[0]), h = Math.max(80, one[1]), nx = Math.max(1, Math.round((bb[2] - bb[0]) / (w * 1.5))), ny = Math.max(1, Math.round((bb[3] - bb[1]) / (h * 1.5)));
+      comps.push({ p, bb: [bb[0], bb[1], bb[0] + (bb[2] - bb[0]) / nx, bb[1] + (bb[3] - bb[1]) / ny] });
+    }
   }
   const fit = () => {
     const r = box.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -107,7 +114,7 @@ function makeMap(box, opt) {
       const col = COLORS[g.color], fb = bigFlag(g.me);
       ctx.lineWidth = lw * 14; ctx.strokeStyle = `rgba(255,255,255,${0.25 + slow * 0.35})`; ctx.stroke(empire);
       ctx.lineWidth = lw * 8; ctx.strokeStyle = col.main; ctx.stroke(empire);
-      if (fb && !fast) flagFill(ctx, fb, empBB, empire); else { ctx.fillStyle = FLAG[g.me] ? FLAG[g.me].avg : col.main; ctx.fill(empire); }
+      if (fb && !fast) comps.forEach(o => flagFill(ctx, fb, o.bb, o.p)); else { ctx.fillStyle = FLAG[g.me] ? FLAG[g.me].avg : col.main; ctx.fill(empire); }
       ctx.fillStyle = `rgba(255,255,255,${0.06 + slow * 0.08})`; ctx.fill(empire);
     }
     // せめられる国: 黄色い 点線の ふち(うごく)
@@ -134,7 +141,7 @@ function makeMap(box, opt) {
     }
     // とった ばかりの 国: キラキラ
     // 天気の マーク(ふぶき・台風 など)
-    const gw = G() && G().wx; if (gw && !fast) { ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (const c in gw) { const t = BY[c]; if (!t || !vis(t)) continue; const x = ox + t.x * s, y = oy + t.y * s - 14; ctx.fillStyle = '#ffffffcc'; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill(); ctx.fillText(WX[gw[c].k].icon, x, y + 1); } ctx.textBaseline = 'alphabetic'; }
+    const gw = G() && G().wx; if (gw && !fast) { ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (const c in gw) { const t = BY[c]; if (!t || !wxOf(c) || !vis(t)) continue; const x = ox + t.x * s, y = oy + t.y * s - 14; ctx.fillStyle = '#ffffffcc'; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill(); ctx.fillText(WX[gw[c].k].icon, x, y + 1); } ctx.textBaseline = 'alphabetic'; }
     if (M.flash) { const f = M.flash, p = (T - f.t0); if (p > 2.2) M.flash = null; else { const t = BY[f.c], x = ox + t.x * s, y = oy + t.y * s; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28 + p * 2, d = 14 + p * 40; ctx.fillStyle = `rgba(255,230,80,${1 - p / 2.2})`; ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', x + Math.cos(a) * d, y + Math.sin(a) * d); } } }
   }
   const tick = t => { if (!alive) return; const T = t / 1000; if (moving > 0) moving--; if (dirty || M.hi.size || M.flash || moving || G()) { draw(T); dirty = false; } raf = requestAnimationFrame(tick); };

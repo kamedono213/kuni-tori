@@ -4,13 +4,14 @@
 好きな国を1つ選び、となりの国(海の国からは船でほかの大陸)を自動バトルで取っていき、全197か国で世界統一。
 
 - 公開: https://kamedono213.github.io/kuni-tori/
-- 遊び方: 色(赤・青・緑)とむずかしさ(3段階)→ はじめる国をタップ → 黄色く光る国をせめる → ぐんび(歩兵・戦車・大砲・ヘリを買う/強化)→ 自動バトル(横から見た戦場、15〜30秒)→ 勝つとその国が自分の国旗に(境界線が消えて1つの国)。たおした敵は捕虜として仲間に
+- 遊び方: 色(赤・青・緑)とむずかしさ(3段階)→ はじめる国をタップ → 黄色く光る国をせめる → ぐんび(歩兵・戦車・大砲・ヘリを買う/強化)→ バトル「街とり」(国の形の戦場で、街から街へ指でなぞって兵を送る。40〜90秒)→ 勝つとその国が自分の国旗に(境界線が消えて1つの国)。たおした敵は捕虜として仲間に
 - 大国(超大国=米中露、大国=24か国)は強い。スタートに選ぶと兵とコインが多い。敵の大国は自分の強さに合わせて強くなるが、勝つと捕虜・コインが多い。負けても敵は減ったまま(hurt)
 - 1回クリアすると「大国が せめてくる」モードが出る(勝った後30%で、となりの大国が自分の国をせめてくる)
 - 記録: ID でクラウド保存(Firebase RTDB kunitoriSaves/<ID>、ルールは DigimonCard/firebase.rules.json)+「🔄 こうしん」
 
 ## データ
 - 地図: Natural Earth 1:50m(world-atlas countries-50m.json、パブリックドメイン。ChiriPuzzle/research/raw にある)→ `node tools/build-map.js` で src/mapdata.js(投影・となり・海に面する・船の道)
+- 街とりの戦場: Natural Earth 1:10m admin_0_countries(国の形)と populated_places(都市の場所・日本語名)、どちらもパブリックドメイン。tools/raw/ に置く(git には入れない。nvkelso/natural-earth-vector の geojson)→ `node tools/build-cities.js` で src/citydata.js。漢字の街の よみは tools/city-readings.json
 - 国旗: KokkiKentei/app/flags(Wikipedia 現行)のコピー。国名は KokkiKentei/data/countries-master.js
 - 兵・車・ひこうき・船の絵: すべていらすとや(https://www.irasutoya.com/ 規約: 非商用は無料・加工OK)。heitai.png・war_sensya_noman.png・war_taihou.png・war_gunyou_helicopter.png・senkan.png・sentouki.png・hofukuzenshin_jieitai.png(狙撃兵)・jieitai_man.png(重装兵)・war_dragoon_ryuukihei.png(騎兵)・war_kettenkrad.png(バイク兵)・car_soukousya_bushmaster_meisai.png(装甲車)・war_kugelpanzer.png(重戦車)・war_missile.png・war_panjandrum.png(ころがりばくだん)・war_jirai_jokyoki.png(工兵車)・norimono_kyukyusya.png(救急車)・war_suiji_trailer.png(補給車)・quadcopter_drone.png・war_yusou_helicopter.png・war_stealth_aircraft.png(爆撃機)・sensuikan.png・war_goeikan_noman.png・war_senkan_kuubo.png(app/img)。自分の色・てきの色は迷彩の緑の部分の色を変えて作る(src/battle.js recolor)。ユニットはAI生成・自作しない(12/20 かずきさん)。ゲーム内はタイトルの「📷 絵と 地図」
 - 気候(src/logic.js CLIM): ケッペンの気候区分(Köppen–Geiger。Beck ほか 2018「Present and future Köppen-Geiger climate classification maps at 1-km resolution」Scientific Data、Wikipedia「ケッペンの気候区分」)と、各地の気象の一般的な知識(東アジアの台風7〜10月・大西洋ハリケーン6〜11月(多いのは8〜10月)・南アジアの南西モンスーン6〜9月・サヘルのハルマッタン11〜3月・中東のシャマール/北アフリカのハムシンは春〜夏・イギリスなどの秋冬の霧・ペルー/チリ海岸の冬の霧(ガルーア)・南半球の冬6〜8月)をもとに国ごとに手で分けた。データファイルはそのまま使っていない
@@ -44,3 +45,4 @@
 - 12/20 Ver2.0 バトルを「横から出撃させるリアルタイム型」に作り変え(かずきさん「いいよ、その形にして」): 左=自分の陣地・右=てきの陣地(国旗つき)。⚡出撃ポイントが時間でたまり、下のボタン(出撃わく8つ+ひっさつ2つ)で出撃。陣地のHPを0にしたら勝ち、60びょうで陣地と残りの強さで判定。🤖おまかせ、⏩×1〜3。ユニット23種+エリート兵(歩兵・騎兵・戦車・大砲・バイク兵・ヘリ・救急車・狙撃兵・装甲車・戦闘機・ドローン・重装兵・ミサイル・補給車・輸送ヘリ・ころがりばくだん・工兵車・ステルス爆撃機・重戦車、海のバトルだけ: 戦艦・潜水艦・護衛艦・空母)。とった国の数で解放(3騎兵…100爆撃機)+船で上陸(戦艦1・潜水艦4・護衛艦8)+大国に勝つ(重戦車)+大陸せいは(空母)。地図に「あと○か国で○○がやとえる」、ぐんびに🔒と条件・⭐出撃わく。てきは国ごとに顔ぶれが決まる(enemyRoster)、大国の陣地はかたい。テスト: simtest(ふつう負け8〜14・むずかしい9〜20、1戦の中央値30びょう)・taptest・btest・evtest
 - 12/20 Ver2.1 本当の気候と季節の天気(かずきさん「イベントで現実の気候とかにあわせた気候変動とかも起こして」): 国ごとに気候を持たせ、今の本当の月で天気がおきる(2〜3ターンつづく、地図にマーク・ぐんびに説明・バトルの背景に雪/雨/砂/きり)。❄️ふぶき=足がおそい(さむい国はへいき)・🌪️すなあらし=射程が短い(さばくの国はへいき)・🌧️モンスーン=車がおそい・🌀台風/ハリケーン/サイクロン=船が出せない(地図の海の道もとまる)・🥵もうしょ=⚡がたまりにくい・🌫️きり=狙撃兵と大砲が弱い・⛈️スコール=空のユニットが出せない。ときどき世界全体: 🌊エルニーニョ(ペルー大雨・オーストラリア/インドネシアもうしょ)・🥶寒波(冬、北の国がみんなふぶき)。テスト: tools/wxtest.js
 - つぎ: じっせき(ごほうび付き)→ 嵐・同盟イベント(少し)
+- 12/20 Ver3.0 バトルを「街とり」に作り直し。いつも全画面(Androidは最初のタップ、抜けたら次のタップ。manifest は fullscreen。むきの固定はしていない=縦でも横でも遊べるため)。地図の国のカードが出ている間は「あと○か国で」「せめられる国」をかくす。自分の国旗は陸つづきのかたまりごとに貼る(ポルトガルでガーナが赤一色に見えたのを直す)

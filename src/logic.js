@@ -6,9 +6,9 @@ var TERRAIN = {};
 'np bt ch at bo pe ad li ls am ge et rw bi'.split(' ').forEach(c => { TERRAIN[c] = 'mount'; });
 const OIL = new Set('sa ae kw qa om bh iq ir ly dz ng ao ve no ru kz bn az gq ga cg tm'.split(' '));
 const TERR_NAME = { cold: '❄️ さむい', desert: '🏜️ さばく', mount: '⛰️ やま' };
-const capNeed = c => BY[c].tier >= 3 ? 3 : BY[c].tier >= 2 ? 2 : 1; // 大国は 首都を おとすまで 何回か せめる
+const capNeed = () => 1; // Ver3: 街とりで 首都を とれば 1回で その国が とれる
 // 前の ほぞんに ない ものを 足す
-function fixG(g) { g.deck = g.deck || []; g.st = g.st || {}; g.siege = g.siege || {}; g.cont = g.cont || {}; g.ach = g.ach || {}; UT.forEach(t => { g.army[t] = g.army[t] || 0; g.lv[t] = g.lv[t] || 1; }); return g; }
+function fixG(g) { g.cards = g.cards || []; g.deck = g.deck || []; g.st = g.st || {}; g.siege = g.siege || {}; g.cont = g.cont || {}; g.ach = g.ach || {}; UT.forEach(t => { g.army[t] = g.army[t] || 0; g.lv[t] = g.lv[t] || 1; }); return g; }
 // 1ターン(1バトル)ごとの 収入: 国の 数と 大きさ・石油・大陸ボーナス
 function income() {
   const g = G(); let n = 10;
@@ -17,7 +17,7 @@ function income() {
 }
 function newGame(me, color, diff, mode) {
   const t = BY[me].tier;
-  const g = fixG({ me, color, diff, mode, own: {}, coins: DIFF[diff].coins, army: { inf: 8 }, lv: {}, hurt: {}, wins: 0, battles: 0, start: Date.now() });
+  const g = fixG({ me, color, diff, mode, own: {}, coins: DIFF[diff].coins, army: { inf: 8, tank: 1 }, lv: {}, hurt: {}, wins: 0, battles: 0, start: Date.now() });
   if (t === 2) { g.army.inf += 6; g.army.tank += 2; g.coins += 150; }
   if (t === 3) { g.army.inf += 12; g.army.tank += 4; g.army.art += 1; g.coins += 300; }
   return g;
@@ -39,12 +39,19 @@ function foeOf(c, attacker) {
   const sg = attacker ? 0 : (g.siege || {})[c] || 0; if (sg) { p.V *= 1 - 0.15 * sg; p.Vb *= 1 - 0.15 * sg; } // 首都に せまるほど てきは へる
   return Object.assign(enemyArmy(p), p, { coast: !!BY[c].coast, owner: o, defMul: TERRAIN[c] ? 1.15 : 1, terrain: TERRAIN[c] || null, need: o === c && !attacker ? capNeed(c) : 1, siege: sg });
 }
+// バトルに もっていく 札(4まいまで)。えらんで いない 時は 持っている ものから 1まいずつ
+function cardsNow() {
+  const g = G(), left = {}, out = []; CARDS.forEach(t => { left[t] = g.army[t] || 0; });
+  const pick = t => { if (out.length < 4 && left[t] > 0) { out.push(t); left[t]--; } };
+  if (g.cardSet) g.cards.forEach(pick); else for (let k = 0; k < 4; k++) CARDS.forEach(pick);
+  return out;
+}
 // 勝てそうか(ことばと 色)
 function oddsOf(V, tier) {
   const r = myValue() / Math.max(1, V);
   return r >= 8 && tier < 2 ? { k: 0, t: 'こうさん させられる', c: '#2fae6a' } : r >= 1.6 ? { k: 1, t: 'かんたん', c: '#2fae6a' } : r >= 1.15 ? { k: 2, t: 'かてそう', c: '#5a9e2a' } : r >= 0.85 ? { k: 3, t: 'ごかく', c: '#d08a12' } : { k: 4, t: 'きびしい', c: '#e04848' };
 }
-function buy(t, n) { if (!unlocked(t)) return false; const g = G(), c = UNITS[t].cost * n; if (g.coins < c) return false; g.coins -= c; g.army[t] = (g.army[t] || 0) + n; save(); return true; }
+function buy(t, n) { if (!unlocked(t)) return false; const g = G(), c = UNITS[t].cost * n; if (g.coins < c) return false; g.coins -= c; g.army[t] = (g.army[t] || 0) + n; if (g.cardSet && CARDS.includes(t) && cardsNow().length < 4) g.cards = cardsNow().concat(t); save(); return true; }
 function upgrade(t) { const g = G(), c = upCost(t, g.lv[t]); if (g.lv[t] >= 10 || g.coins < c) return false; g.coins -= c; g.lv[t]++; save(); return true; }
 // バトルの あと。res = { win, deadL, deadR } / surrender: こうさん
 function applyResult(c, foe, res, defend) {
@@ -68,8 +75,8 @@ function applyResult(c, foe, res, defend) {
       else {
         g.own[c] = g.me; delete g.hurt[c]; delete g.siege[c];
         // 大国の 首都を おとすと、まわりの 小さい国が「なかまに なりたい」と 言ってくる(3つまで)
-        if (need > 1) for (const n of BY[c].nb.concat(BY[c].sea).map(k => CT[k]).filter(t => t.tier < 2 && !mine(t.c) && ownerOf(t.c) === t.c).sort((a, b) => (BY[c].nb.includes(b.k) - BY[c].nb.includes(a.k)) || a.rank - b.rank).slice(0, 3)) { g.own[n.c] = g.me; delete g.hurt[n.c]; out.join.push(n.c); g.st.join = (g.st.join || 0) + 1; }
-        if (need > 1) g.st.cap = (g.st.cap || 0) + 1;
+        if (foe.tier >= 2 && foe.owner === c) for (const n of BY[c].nb.concat(BY[c].sea).map(k => CT[k]).filter(t => t.tier < 2 && !mine(t.c) && ownerOf(t.c) === t.c).sort((a, b) => (BY[c].nb.includes(b.k) - BY[c].nb.includes(a.k)) || a.rank - b.rank).slice(0, 3)) { g.own[n.c] = g.me; delete g.hurt[n.c]; out.join.push(n.c); g.st.join = (g.st.join || 0) + 1; }
+        if (foe.tier >= 2 && foe.owner === c) g.st.cap = (g.st.cap || 0) + 1;
         // 大陸を ぜんぶ とった ボーナス
         contCheck(out);
       }
@@ -91,7 +98,7 @@ function applyResult(c, foe, res, defend) {
 }
 function contCheck(out) {
   const g = G();
-  for (const r of Object.keys(REG)) if (!g.cont[r] && CT.filter(t => t.reg === r).every(t => mine(t.c))) { g.cont[r] = true; out.cont.push(r); g.coins += 500; g.army.jet += 2; g.army.elite += 10; }
+  for (const r of Object.keys(REG)) if (!g.cont[r] && CT.filter(t => t.reg === r).every(t => mine(t.c))) { g.cont[r] = true; out.cont.push(r); g.coins += 500; g.army.heli += 2; g.army.elite += 10; }
 }
 // イベント(勝ったあと ときどき): 🌊あらし / 🤝どうめい / 🎁たからばこ
 function pickEvent(rnd = Math.random) {
@@ -131,15 +138,15 @@ const A = (id, name, test, coins, units) => ACH.push({ id, name, test, coins, un
 [5, 10, 25, 50, 100, 150].forEach((n, i) => A('own' + n, `国を ${n}こ とった`, g => myCount() >= n, [100, 200, 400, 800, 1500, 2500][i]));
 A('ownall', '世界統一!', g => myCount() >= CT.length, 5000);
 A('big1', 'はじめて 大国に 勝った', g => (g.st.big || 0) >= 1, 300, { elite: 5 });
-A('super1', '超大国の 首都を おとした', g => CT.some(c => c.tier === 3 && c.c !== g.me && mine(c.c)), 1000, { jet: 3 });
+A('super1', '超大国の 首都を おとした', g => CT.some(c => c.tier === 3 && c.c !== g.me && mine(c.c)), 1000, { heli: 3 });
 A('cap3', '首都を 3つ おとした', g => (g.st.cap || 0) >= 3, 600);
 A('cap10', '首都を 10 おとした', g => (g.st.cap || 0) >= 10, 2000, { heli: 5 });
 A('sea1', '船で 海を わたった', g => (g.st.sea || 0) >= 1, 150, { tank: 2 });
 A('sea10', '船で 10回 上陸した', g => (g.st.sea || 0) >= 10, 500);
 A('cont1', 'はじめての 大陸せいは', g => Object.keys(g.cont).length >= 1, 500);
 A('cont3', '3つの 大陸を せいは', g => Object.keys(g.cont).length >= 3, 1500);
-A('sp1', 'ひっさつで 勝った', g => (g.st.sp || 0) >= 1, 150);
-A('sp10', 'ひっさつで 10回 勝った', g => (g.st.sp || 0) >= 10, 800);
+A('sp1', '札を 使って 勝った', g => (g.st.sp || 0) >= 1, 150);
+A('sp10', '札を 使って 10回 勝った', g => (g.st.sp || 0) >= 10, 800);
 A('join5', 'なかまの 国が 5こ', g => (g.st.join || 0) >= 5, 400);
 A('sur1', 'こうさん させた', g => (g.st.sur || 0) >= 1, 100);
 A('elite20', 'エリート兵が 20人', g => (g.army.elite || 0) >= 20, 300);
@@ -222,26 +229,8 @@ function rollWeather(rnd = Math.random) {
       news = GWX[k];
     }
   }
-  return news;
+  return null; // エルニーニョ・寒波の お知らせも お休み(news は のこしてある)
 }
-const wxOf = c => { const g = G(); return g && g.wx && g.wx[c] || null; };
+const wxOf = c => { const g = G(), w = g && g.wx && g.wx[c]; return w && w.k === 'storm' ? w : null; }; // いまは 船を 止める 台風だけ 見せる(ほかは 街とりでの ききめを 決めてから)
 const wxName = w => w.nm || WX[w.k].name;
 const wxBlock = c => { const w = wxOf(c); return !!w && w.k === 'storm'; };
-// バトルの 天気(せめる国の 天気)。home = 自分の はじめの 国
-function wxBattle(c, home, rhome = c) {
-  const w = wxOf(c); if (!w) return null;
-  const d = WX[w.k], k = w.k;
-  return {
-    k, icon: d.icon, say: w.nm ? d.say.replace('台風', w.nm) : d.say,
-    apply(B) {
-      const [L, R] = B.SD;
-      if (k === 'snow') { if (!COLD_HOME.has(home)) L.slow = 0.6; if (!COLD_HOME.has(rhome)) R.slow = 0.6; }
-      if (k === 'sand') { if (!DESERT_HOME.has(home)) L.rng = 0.55; if (!DESERT_HOME.has(rhome)) R.rng = 0.55; }
-      if (k === 'rain') L.vslow = R.vslow = 0.5;
-      if (k === 'storm') B.coast = false;
-      if (k === 'heat') L.wx = R.wx = 0.75;
-      if (k === 'fog') L.fog = R.fog = true;
-      if (k === 'squall') L.noAir = R.noAir = true;
-    },
-  };
-}
