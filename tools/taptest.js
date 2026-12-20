@@ -28,8 +28,12 @@ const URL = process.argv[2] || 'http://localhost:5431/';
     await tap('#atk'); ok('じゅんび', await p.isVisible('#fight')); bad.push(...await cover());
     const c0 = await p.evaluate(() => G().army.inf); await tap('.buy[data-t=inf][data-n="1"]'); ok('買う', (await p.evaluate(() => G().army.inf)) === c0 + 1);
     await tap('.up[data-t=inf]'); ok('強化', await p.evaluate(() => G().lv.inf === 2));
-    await tap('#fight'); await p.waitForTimeout(3000); await tap('#spAir'); ok('ひっさつ', await p.evaluate(() => document.querySelector('#spHelp').disabled)); await tap('#spd'); await tap('#spd'); ok('バトル', await p.isVisible('.bstage canvas')); bad.push(...await cover());
-    await p.waitForSelector('#askY', { timeout: 40000 }); ok('けっか', true); await tap('#askY');
+    await tap('#fight'); await p.waitForTimeout(2500);
+    const n0 = await p.$eval('.ub[data-t] span', e => +e.textContent.replace(/,/g, '')); await tap('.ub[data-t]'); await p.waitForTimeout(300);
+    ok('出撃', (await p.$eval('.ub[data-t] span', e => +e.textContent.replace(/,/g, ''))) < n0);
+    await tap('#spAir'); ok('ひっさつ', await p.evaluate(() => document.querySelector('#spHelp').disabled)); await tap('#auto'); await tap('#spd'); await tap('#spd'); ok('バトル', await p.isVisible('.bstage canvas')); bad.push(...await cover());
+    await p.screenshot({ path: `shots/tap-battle-${w}.png` });
+    await p.waitForSelector('#askY', { timeout: 90000 }); ok('けっか', true); await tap('#askY');
     await p.waitForTimeout(800); ok('地図にもどる', await p.isVisible('.mapcv') || await p.isVisible('#askY'));
     // もどる 確認(画面の 🏠 と スマホの 戻る)
     if (await p.isVisible('#askY')) await tap('#askY');

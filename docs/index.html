@@ -103,15 +103,28 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 400px) { .ubtn .btn { min-width: 44px; padding: 2px 4px; font-size: 13px; } .uinfo small { display: none; } }
 /* バトル */
-#app.is-battle { max-width: none; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 4px 6px; background: #20303f; color: #fff; }
-.bhead { display: flex; align-items: center; gap: 6px; }
-.bside { display: flex; align-items: center; gap: 6px; font-size: 20px; min-width: 90px; } .bside.r { justify-content: flex-end; }
-.bfl { height: 30px; border: 1px solid #fff6; }
-.bmid { flex: 1; text-align: center; min-width: 0; } .btitle { font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tbar { height: 6px; background: #fff3; border-radius: 3px; overflow: hidden; } .tbar i { display: block; height: 100%; background: #ffd84a; width: 0; }
+#app.is-battle { max-width: none; height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 4px 6px; gap: 4px; background: #20303f; color: #fff; }
+.bhead { display: flex; align-items: center; gap: 5px; }
+.bhead .btn { padding: 4px 8px; min-height: 40px; color: var(--ink); } .bhead .btn.on { background: #ffe27a; }
+.bside { display: flex; align-items: center; gap: 4px; flex: 0 1 120px; min-width: 64px; } .bside.r { justify-content: flex-end; }
+.bfl { height: 26px; border: 1px solid #fff6; flex: none; }
+.hpb { flex: 1; height: 12px; background: #fff3; border-radius: 6px; overflow: hidden; } .hpb i { display: block; height: 100%; width: 100%; background: #5fd36b; transition: width .2s; } .hpb.r i { background: #ff7a6b; margin-left: auto; }
+.bmid { flex: 1; text-align: center; min-width: 0; } .btitle { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.enb { position: relative; height: 18px; background: #fff2; border-radius: 9px; overflow: hidden; } .enb i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffcf3a, #ffe98a); width: 0; }
+.enb span { position: relative; font-size: 12px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; line-height: 18px; white-space: nowrap; }
+.wxb { text-align: center; font-size: 13px; font-weight: 800; background: #ffffff22; border-radius: 8px; padding: 1px 6px; }
 .bstage { flex: 1; min-height: 0; display: grid; place-items: center; }
 .gcv { display: block; border-radius: 10px; }
-.bfoot { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; } .bfoot .btn { padding: 4px 8px; } .bfoot .btn { color: var(--ink); }
+.bfoot { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 4px; }
+.ub { position: relative; overflow: hidden; border: 2px solid #ffffff55; background: #fff; color: var(--ink); border-radius: 10px; padding: 2px 2px 1px; min-height: 58px; display: grid; place-items: center; font: inherit; line-height: 1.05; }
+.ub img { height: 26px; max-width: 54px; object-fit: contain; } .ub b { font-size: 12px; } .ub small { font-size: 11px; color: var(--mute); }
+.ub.no { filter: grayscale(.8); opacity: .65; } .ub .cdv { position: absolute; left: 0; right: 0; bottom: 0; background: #0005; height: 0; pointer-events: none; }
+.ub.sp { background: #fff3c4; border-color: #f0c53a; } .ub.sp b { font-size: 11px; white-space: nowrap; letter-spacing: -.5px; } .ub.sp:disabled { opacity: .4; } .ub .spi { font-size: 22px; }
+@media (orientation: portrait) { .bfoot { grid-template-columns: repeat(5, 1fr); } .bhead { flex-wrap: wrap; } .bmid { order: 9; flex-basis: 100%; } .bside { flex: 1 1 0; } .ub { min-height: 62px; } .ub img { height: 30px; } .enb { height: 22px; } .enb span { line-height: 22px; font-size: 14px; } }
+@media (orientation: landscape) and (max-height: 520px) { .bfoot { grid-template-columns: repeat(10, 1fr); } .ub { min-height: 54px; } .ub img { height: 22px; } .bhead .btn { min-height: 36px; } .wxb { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 2; } }
+.dkh { margin: 0; font-weight: 800; font-size: 14px; } .dkh small { font-size: 11px; color: var(--mute); font-weight: 400; }
+.urow.lock { opacity: .6; background: #f3f3f3; } .dk.on { background: #ffe27a; border-color: #f0c53a; }
+.nextu { position: absolute; left: 8px; bottom: 66px; z-index: 3; background: #fffffff0; border: 2px solid #f0c53a; border-radius: 12px; padding: 2px 8px; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 4px; pointer-events: none; } .nextu img { height: 22px; }
 /* まど */
 .modal { position: fixed; inset: 0; background: #0008; display: grid; place-items: center; z-index: 50; padding: 12px; }
 .mbox { background: #fff; color: var(--ink); border-radius: 16px; padding: 14px; width: min(440px, 100%); display: grid; gap: 8px; text-align: center; max-height: 92dvh; overflow-y: auto; }

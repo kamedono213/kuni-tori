@@ -12,7 +12,7 @@
 ## データ
 - 地図: Natural Earth 1:50m(world-atlas countries-50m.json、パブリックドメイン。ChiriPuzzle/research/raw にある)→ `node tools/build-map.js` で src/mapdata.js(投影・となり・海に面する・船の道)
 - 国旗: KokkiKentei/app/flags(Wikipedia 現行)のコピー。国名は KokkiKentei/data/countries-master.js
-- 兵・戦車・大砲・ヘリ・船の絵: いらすとや(https://www.irasutoya.com/ 規約: 非商用は無料・加工OK)の「兵隊のイラスト」heitai.png・「戦車のイラスト」war_sensya_noman.png・「大砲のイラスト」war_taihou.png・「軍用ヘリコプターのイラスト」war_gunyou_helicopter.png・「戦艦・軍艦のイラスト」senkan.png(app/img)。自分の色・てきの色は迷彩の緑の部分の色を変えて作る(src/battle.js recolor)。12/20 かずきさん「ユニットは生成しないで」で自作の図形から差しかえ。ゲーム内はタイトルの「📷 絵と 地図」
+- 兵・車・ひこうき・船の絵: すべていらすとや(https://www.irasutoya.com/ 規約: 非商用は無料・加工OK)。heitai.png・war_sensya_noman.png・war_taihou.png・war_gunyou_helicopter.png・senkan.png・sentouki.png・hofukuzenshin_jieitai.png(狙撃兵)・jieitai_man.png(重装兵)・war_dragoon_ryuukihei.png(騎兵)・war_kettenkrad.png(バイク兵)・car_soukousya_bushmaster_meisai.png(装甲車)・war_kugelpanzer.png(重戦車)・war_missile.png・war_panjandrum.png(ころがりばくだん)・war_jirai_jokyoki.png(工兵車)・norimono_kyukyusya.png(救急車)・war_suiji_trailer.png(補給車)・quadcopter_drone.png・war_yusou_helicopter.png・war_stealth_aircraft.png(爆撃機)・sensuikan.png・war_goeikan_noman.png・war_senkan_kuubo.png(app/img)。自分の色・てきの色は迷彩の緑の部分の色を変えて作る(src/battle.js recolor)。ユニットはAI生成・自作しない(12/20 かずきさん)。ゲーム内はタイトルの「📷 絵と 地図」
 
 ## 作り方
 - `src/` → `node tools/assemble.js` で `app/app.js`(もどる確認・ふりがな・効果音は onze.ltd/reference の共通部品)
@@ -40,4 +40,5 @@
 - 12/20 Ver1.5 ゲームの中心: 兵の相性(歩兵>大砲、戦車>歩兵、大砲>戦車、ヘリ>戦車、戦闘機(新・いらすとや「戦闘機のイラスト」を色づけ)>ヘリ。ぐんびに「💡てきは○○が多い→○○がつよい」)/首都(大国2回・超大国3回、せまるほど敵が減る)/首都を落とすと となりの小国3つまで「なかまになりたい」/ターンごとの収入(国の数・大きさ・石油・大陸、地図に +○/ターン)/生き残りは全部戻る/ひっさつ(✈️くうしゅう=敵が集まった所を攻撃・📣えんぐん=自軍の3割が来る、1回だけ)/大陸ボーナス(🪙500・戦闘機2・エリート兵10・収入+60)/地形(❄️🏜️⛰️ 背景と守り1.15倍)・🛢️石油(コイン1.5倍・収入+15)/大国の歩兵の捕虜はエリート兵。通しプレイ(simtest): ふつう・ランダムで負け20回ほどで統一
 - 12/20 Ver1.6 じっせき29こ(ごほうび付き): 国の数・大国/超大国・首都・船・大陸・ひっさつ・なかま・こうさん・エリート兵・強化Lv・寒い/さばく/山・石油・50せん・守りきった など。とれたら すぐコインや兵がもらえる。地図の上の🏅で一覧、けっかに「じっせき○○ ごほうび」。次: イベント(あらし・どうめい)
 - 12/20 Ver1.7 イベント(勝ったあと 4回に1回くらい): 🤝どうめい(となりの小国が「🪙○○で なかまになる」→ なかまにする/ことわる)・🌊あらし(つぎの1回 船が出せない、せめられる国ボタンに🌊)・🎁たからばこ(コイン)。テスト: tools/evtest.js。ゆうせん順位の1〜5は ここで ぜんぶ おわり
+- 12/20 Ver2.0 バトルを「横から出撃させるリアルタイム型」に作り変え(かずきさん「いいよ、その形にして」): 左=自分の陣地・右=てきの陣地(国旗つき)。⚡出撃ポイントが時間でたまり、下のボタン(出撃わく8つ+ひっさつ2つ)で出撃。陣地のHPを0にしたら勝ち、60びょうで陣地と残りの強さで判定。🤖おまかせ、⏩×1〜3。ユニット23種+エリート兵(歩兵・騎兵・戦車・大砲・バイク兵・ヘリ・救急車・狙撃兵・装甲車・戦闘機・ドローン・重装兵・ミサイル・補給車・輸送ヘリ・ころがりばくだん・工兵車・ステルス爆撃機・重戦車、海のバトルだけ: 戦艦・潜水艦・護衛艦・空母)。とった国の数で解放(3騎兵…100爆撃機)+船で上陸(戦艦1・潜水艦4・護衛艦8)+大国に勝つ(重戦車)+大陸せいは(空母)。地図に「あと○か国で○○がやとえる」、ぐんびに🔒と条件・⭐出撃わく。てきは国ごとに顔ぶれが決まる(enemyRoster)、大国の陣地はかたい。テスト: simtest(ふつう負け8〜14・むずかしい9〜20、1戦の中央値30びょう)・taptest・btest・evtest
 - つぎ: じっせき(ごほうび付き)→ 嵐・同盟イベント(少し)

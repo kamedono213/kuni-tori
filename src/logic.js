@@ -8,7 +8,7 @@ const OIL = new Set('sa ae kw qa om bh iq ir ly dz ng ao ve no ru kz bn az gq ga
 const TERR_NAME = { cold: '❄️ さむい', desert: '🏜️ さばく', mount: '⛰️ やま' };
 const capNeed = c => BY[c].tier >= 3 ? 3 : BY[c].tier >= 2 ? 2 : 1; // 大国は 首都を おとすまで 何回か せめる
 // 前の ほぞんに ない ものを 足す
-function fixG(g) { g.st = g.st || {}; g.siege = g.siege || {}; g.cont = g.cont || {}; g.ach = g.ach || {}; UT.forEach(t => { g.army[t] = g.army[t] || 0; g.lv[t] = g.lv[t] || 1; }); return g; }
+function fixG(g) { g.deck = g.deck || []; g.st = g.st || {}; g.siege = g.siege || {}; g.cont = g.cont || {}; g.ach = g.ach || {}; UT.forEach(t => { g.army[t] = g.army[t] || 0; g.lv[t] = g.lv[t] || 1; }); return g; }
 // 1ターン(1バトル)ごとの 収入: 国の 数と 大きさ・石油・大陸ボーナス
 function income() {
   const g = G(); let n = 10;
@@ -22,31 +22,40 @@ function newGame(me, color, diff, mode) {
   if (t === 3) { g.army.inf += 12; g.army.tank += 4; g.army.art += 1; g.coins += 300; }
   return g;
 }
+// やとえるか(条件を みたした か、前から もっている)
+function unlocked(t, g = G()) {
+  const u = UNLOCK[t]; if (!u) return false;
+  if ((g.army[t] || 0) > 0 || (g.lv[t] || 1) > 1) return true;
+  const st = g.st || {};
+  return u.n != null ? myCount() >= u.n : u.sea ? (st.sea || 0) >= u.sea : u.big ? (st.big || 0) >= u.big : Object.keys(g.cont || {}).length >= u.cont;
+}
+// つぎに やとえる ユニット(国の 数で)
+function nextUnlock() { const g = G(), n = myCount(); const t = BUY.filter(t => UNLOCK[t].n != null && !unlocked(t)).sort((a, b) => UNLOCK[a].n - UNLOCK[b].n)[0]; return t ? { t, left: UNLOCK[t].n - n } : null; }
 const myValue = () => armyValue(G().army, G().lv);
 // せめる国の てき(もちぬしの 強さで 決まる)
 function foeOf(c, attacker) {
   const g = G(), o = attacker || ownerOf(c);
   const p = enemyPower(c, o, DIFF[g.diff].enemy, myCount(), attacker ? 0 : g.hurt[c] || 0, g.peak || 0);
   const sg = attacker ? 0 : (g.siege || {})[c] || 0; if (sg) { p.V *= 1 - 0.15 * sg; p.Vb *= 1 - 0.15 * sg; } // 首都に せまるほど てきは へる
-  return Object.assign(enemyArmy(p), p, { owner: o, defMul: TERRAIN[c] ? 1.15 : 1, terrain: TERRAIN[c] || null, need: o === c && !attacker ? capNeed(c) : 1, siege: sg });
+  return Object.assign(enemyArmy(p), p, { coast: !!BY[c].coast, owner: o, defMul: TERRAIN[c] ? 1.15 : 1, terrain: TERRAIN[c] || null, need: o === c && !attacker ? capNeed(c) : 1, siege: sg });
 }
 // 勝てそうか(ことばと 色)
 function oddsOf(V, tier) {
   const r = myValue() / Math.max(1, V);
   return r >= 8 && tier < 2 ? { k: 0, t: 'こうさん させられる', c: '#2fae6a' } : r >= 1.6 ? { k: 1, t: 'かんたん', c: '#2fae6a' } : r >= 1.15 ? { k: 2, t: 'かてそう', c: '#5a9e2a' } : r >= 0.85 ? { k: 3, t: 'ごかく', c: '#d08a12' } : { k: 4, t: 'きびしい', c: '#e04848' };
 }
-function buy(t, n) { const g = G(), c = UNITS[t].cost * n; if (g.coins < c) return false; g.coins -= c; g.army[t] = (g.army[t] || 0) + n; save(); return true; }
+function buy(t, n) { if (!unlocked(t)) return false; const g = G(), c = UNITS[t].cost * n; if (g.coins < c) return false; g.coins -= c; g.army[t] = (g.army[t] || 0) + n; save(); return true; }
 function upgrade(t) { const g = G(), c = upCost(t, g.lv[t]); if (g.lv[t] >= 10 || g.coins < c) return false; g.coins -= c; g.lv[t]++; save(); return true; }
 // バトルの あと。res = { win, deadL, deadR } / surrender: こうさん
 function applyResult(c, foe, res, defend) {
-  const g = fixG(G()), out = { win: res.win, lost: {}, cap: {}, coins: 0, c, owner: foe.owner, join: [], cont: [] };
+  const g = fixG(G()), out = { win: res.win, lost: {}, cap: {}, coins: 0, c, owner: foe.owner, join: [], cont: [] }, lock0 = BUY.filter(t => !unlocked(t));
   g.battles++; if (!defend && g.storm) g.storm--;
   // 生きのこった 兵は みんな もどる。たおれた 兵も 半分は けがが なおって もどってくる
   for (const t of UT) { const l = Math.ceil((res.deadL[t] || 0) * 0.5); if (l) { out.lost[t] = Math.min(l, g.army[t]); g.army[t] -= out.lost[t]; } }
   if (res.win) {
     const big = (foe.tier >= 2 ? 1.6 : 1) * Math.min(1, (foe.Vb || foe.V) / Math.max(1, foe.V));
-    const rate = { inf: 0.35, tank: 0.3, art: 0.25, heli: 0.2, jet: 0.2, elite: 0.35 };
-    for (const t of UT) { const n = Math.floor((res.deadR[t] || 0) * rate[t] * big + (res.surrender ? (foe.army[t] || 0) * 0.2 : 0)); const to = foe.tier >= 2 && t === 'inf' ? 'elite' : t; if (n) { out.cap[to] = (out.cap[to] || 0) + n; g.army[to] += n; } } // 大国の 歩兵は エリート兵に
+    const rate = t => UNITS[t].cls === 'light' ? 0.35 : UNITS[t].cls === 'veh' ? 0.3 : 0.2;
+    for (const t of UT) { const n = Math.floor((res.deadR[t] || 0) * rate(t) * big + (res.surrender ? (foe.army[t] || 0) * 0.2 : 0)); const to = foe.tier >= 2 && t === 'inf' ? 'elite' : t; if (n) { out.cap[to] = (out.cap[to] || 0) + n; g.army[to] += n; } } // 大国の 歩兵は エリート兵に
     out.coins = Math.round((foe.Vb || foe.V) * (res.surrender ? 0.35 : 0.55) * (foe.tier >= 2 ? 1.3 : 1) * (OIL.has(c) ? 1.5 : 1));
     g.coins += out.coins; g.wins++;
     if (!defend) {
@@ -73,6 +82,7 @@ function applyResult(c, foe, res, defend) {
   if (defend && res.win) g.st.def = (g.st.def || 0) + 1;
   out.income = income(); g.coins += out.income;
   out.ach = checkAch();
+  out.unl = lock0.filter(t => unlocked(t));
   if (armyCount(g.army) < 3) { g.army.inf += 3; out.help = 3; } // 兵が いなくなったら 3人 かけつける
   g.peak = myValue(); // 大国の 強さの もと(バトルの あとの 自分の 強さ。負けて へれば 大国も 少し よわく なる)
   save();
