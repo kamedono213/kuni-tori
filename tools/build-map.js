@@ -77,8 +77,8 @@ for (const c of C) {
     let cx = sx / ring.length, cy = sy / ring.length;
     if (!inRing([cx, cy], ring)) { let bd = Infinity; ring.forEach((q, j) => { const r2 = ring[(j + Math.floor(ring.length / 2)) % ring.length]; const m = [(q[0] + r2[0]) / 2, (q[1] + r2[1]) / 2]; if (inRing(m, ring)) { const dd = Math.hypot(m[0] - cx, m[1] - cy); if (dd < bd) { bd = dd; cx = m[0]; cy = m[1]; } } }); }
     // 国旗を 入れる 囲み: 本土(いちばん大きい島)と その近くの 大きめの 島だけ(フランス領ギアナ などは 入れない)
-    rings.sort((u, v) => v.a - u.a); const m = rings[0].rb, pad = Math.max(m[2] - m[0], m[3] - m[1]);
-    for (const r of rings) if (r === rings[0] || (r.a > rings[0].a * 0.08 && r.rb[2] > m[0] - pad && r.rb[0] < m[2] + pad && r.rb[3] > m[1] - pad && r.rb[1] < m[3] + pad)) bb = [Math.min(bb[0], r.rb[0]), Math.min(bb[1], r.rb[1]), Math.max(bb[2], r.rb[2]), Math.max(bb[3], r.rb[3])];
+    rings.sort((u, v) => v.a - u.a); const m = rings[0].rb, pad = Math.max(m[2] - m[0], m[3] - m[1]) * 0.3;
+    for (const r of rings) if (r === rings[0] || (r.a > rings[0].a * 0.08 && r.rb[0] > m[0] - pad && r.rb[2] < m[2] + pad && r.rb[1] > m[1] - pad && r.rb[3] < m[3] + pad)) bb = [Math.min(bb[0], r.rb[0]), Math.min(bb[1], r.rb[1]), Math.max(bb[2], r.rb[2]), Math.max(bb[3], r.rb[3])];
     c.x = cx; c.y = cy; c.d = d; c.bb = bb; c.area = area; c.pts = pts.length ? pts : [[cx, cy]];
   }
   out.push(c);

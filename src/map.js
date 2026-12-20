@@ -24,16 +24,19 @@ const PATHS = CT.map(c => c.d ? new Path2D(c.d) : null);
 const GRAY = new Path2D(MAP_GRAY);
 const TINY = 40; // これより 小さい国は 丸い しるしで 出す
 // 日付変更線を またぐ国(フィジー など)は 囲みを 点の まわりに
-CT.forEach(c => { if (c.bb[2] - c.bb[0] > 600) c.bb = [c.x - 30, c.y - 20, c.x + 30, c.y + 20]; });
-// 国旗を 囲みに 入るだけ 大きくして、はみ出す 所は くりかえす(細長い 国でも 国旗の ぜんたいが 見える)
+CT.forEach(c => { if (c.bb[2] - c.bb[0] > 1500) c.bb = [c.x - 30, c.y - 20, c.x + 30, c.y + 20]; });
+// 国旗を 1枚、国の 本土の 囲みを ちょうど おおうように 貼る(はみ出す 所は 切る)。
+// 国の 形が 国旗より ずっと 横長・縦長の 時は、国旗の 縦横を 1.8倍まで のばして 合わせる(しまが 細く なりすぎない)
 const PATS = new WeakMap();
 function flagFill(ctx, img, bb, path) {
+  // repeat: 囲みの 外の 島(インドネシアの ほかの 島 など)にも 色が つくように
   let pt = PATS.get(img); if (!pt) { pt = ctx.createPattern(img, 'repeat'); PATS.set(img, pt); }
   const ar = img.width / img.height, bw = Math.max(1, bb[2] - bb[0]), bh = Math.max(1, bb[3] - bb[1]);
-  let dw, dh; if (bw / bh > ar) { dh = bh; dw = bh * ar; } else { dw = bw; dh = bw / ar; }
-  const k = dw / img.width;
-  if (pt.setTransform) { pt.setTransform(new DOMMatrix([k, 0, 0, k, (bb[0] + bb[2]) / 2 - dw / 2, (bb[1] + bb[3]) / 2 - dh / 2])); ctx.fillStyle = pt; ctx.fill(path); }
-  else { ctx.save(); ctx.clip(path); coverFlag(ctx, img, ar, bb); ctx.restore(); }
+  const e = clamp(bw / bh, ar / 1.8, ar * 1.8);
+  let dw, dh; if (bw / bh > e) { dw = bw; dh = bw / e; } else { dh = bh; dw = bh * e; }
+  dw *= 1.02; dh *= 1.02;
+  if (pt.setTransform) { pt.setTransform(new DOMMatrix([dw / img.width, 0, 0, dh / img.height, (bb[0] + bb[2]) / 2 - dw / 2, (bb[1] + bb[3]) / 2 - dh / 2])); ctx.fillStyle = pt; ctx.fill(path); }
+  else { ctx.save(); ctx.clip(path); ctx.drawImage(img, (bb[0] + bb[2]) / 2 - dw / 2, (bb[1] + bb[3]) / 2 - dh / 2, dw, dh); ctx.restore(); }
 }
 function coverFlag(ctx, img, ar, bb, pad = 0) {
   const bw = bb[2] - bb[0] + pad * 2, bh = bb[3] - bb[1] + pad * 2;
