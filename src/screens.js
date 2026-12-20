@@ -107,7 +107,7 @@ function mapScreen(note, focusC) {
     else {
       const f = foeOf(c), od = oddsOf(f.V, f.tier);
       el.innerHTML = `${flagImg(o, 'cfl')}<div class="cinfo"><b>${nameOf(c)}</b> ${tierTag(o)}${o !== c ? `<small>いまは ${nameOf(o)}の 国</small>` : ''}
-        <small>てき ${fmt(armyCount(f.army))}人 <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small></div>
+        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small></div>
         ${via ? `<button class="btn main" id="atk">⚔️ せめる</button>` : `<button class="btn" id="cx">まだ とおい</button>`}`;
       if (via) $('#atk').onclick = () => { SE.play('ok'); shopScreen(c); };
     }
@@ -134,8 +134,8 @@ function shopScreen(target) {
     show(`<div class="phead"><button id="back" class="btn sm">← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
       <div class="shop ${target ? 'two' : ''}">
       ${target ? `<div class="vs">
-        <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}人</small></div><b class="vsx">VS</b>
-          <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}人</small></div></div>
+        <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
+          <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
         <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
@@ -175,7 +175,7 @@ function resultModal(out, target, f, defend) {
     lostCap(out.lost) ? `<p class="kn">けがで ぬけた 兵: ${lostCap(out.lost)}</p>` : '',
     !out.win && !defend ? '<p class="kn">てきも へっているよ。兵を ふやして もういちど!</p>' : '',
     out.win && f.tier >= 2 && !defend ? '<p>⭐ 大国に 勝った! ほりょが たくさん!</p>' : '',
-    out.help ? '<p class="kn">兵が いなくなったので 3人 かけつけて くれた</p>' : '',
+    out.help ? '<p class="kn">兵が いなくなったので 3にん かけつけて くれた</p>' : '',
   ].join('');
   ask(`<b class="rh">${head}</b>${body}`, out.win && !defend ? '地図へ' : 'OK', '').then(() => {
     if (myCount() >= CT.length) return clearScreen();
@@ -187,7 +187,7 @@ function resultModal(out, target, f, defend) {
 function invasion(inv, last) {
   const g = G(), f = foeOf(inv.target, inv.attacker);
   SE.play('ng');
-  ask(`<b class="rh">⚠️ ${BY[inv.attacker].n}が せめてきた!</b><p>${flagImg(inv.attacker, 'ifl')} ねらわれたのは ${BY[inv.target].n}</p><p class="kn">てき ${fmt(armyCount(f.army))}人</p>`, '🛡️ まもる', '').then(() => {
+  ask(`<b class="rh">⚠️ ${BY[inv.attacker].n}が せめてきた!</b><p>${flagImg(inv.attacker, 'ifl')} ねらわれたのは ${BY[inv.target].n}</p><p class="kn">てき ${fmt(armyCount(f.army))}にん</p>`, '🛡️ まもる', '').then(() => {
     battleScreen({ me: g.me, foe: inv.attacker, my: { army: g.army, lv: g.lv }, en: f, sea: false, myCol: g.color, title: `${BY[inv.target].n}を まもれ!`, done: res => {
       const r = res || { win: false, deadL: {}, deadR: {} };
       const out = applyResult(inv.target, f, r, true);
