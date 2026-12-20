@@ -6,7 +6,7 @@ const URL = process.argv[2] || 'http://localhost:5431/';
   for (const [eng, w, h] of [['webkit', 375, 553], ['webkit', 667, 330], ['chromium', 412, 760]]) {
     const b = await pw[eng].launch(), c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: eng === 'chromium' });
     const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(URL); await p.waitForTimeout(800);
+    await p.addInitScript(() => { window.__noLesson = true; }); await p.goto(URL); await p.waitForTimeout(800);
     const log = []; const ok = (n, v) => log.push(`${n}:${v ? 'OK' : 'NG'}`);
     const cover = async () => p.evaluate(() => [...document.querySelectorAll('button')].filter(el => { const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight || r.right > innerWidth) return false; const x = r.left + r.width / 2, y = r.top + r.height / 2; if (y > innerHeight) return false; const t = document.elementFromPoint(x, y); return t && !el.contains(t) && !el.closest('.lscroll,.units'); }).map(el => el.id || el.textContent.trim().slice(0, 6)));
     const tap = async sel => { await p.tap(sel); await p.waitForTimeout(350); };

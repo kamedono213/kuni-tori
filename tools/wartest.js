@@ -6,7 +6,7 @@ const URL = process.env.URL || 'http://localhost:5431/';
   const jobs = process.env.JOBS ? JSON.parse(process.env.JOBS) : [['chromium', 412, 760, 'gh', 1], ['chromium', 412, 760, 'cl', 0], ['chromium', 412, 760, 'jp', 0], ['chromium', 412, 760, 'id', 0], ['chromium', 412, 760, 'ru', 0], ['chromium', 412, 760, 'lu', 0], ['webkit', 375, 553, 'fr', 1], ['webkit', 375, 553, 'ru', 0], ['webkit', 667, 330, 'jp', 1], ['webkit', 667, 330, 'cl', 0], ['chromium', 870, 400, 'br', 0]];
   for (const [eng, w, h, c, full] of jobs) {
     const b = await pw[eng].launch(), cx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: eng === 'chromium', deviceScaleFactor: 2 });
-    const p = await cx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto(URL); await p.waitForTimeout(700);
+    const p = await cx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => { window.__noLesson = true; }); await p.goto(URL); await p.waitForTimeout(700);
     const cdp = eng === 'chromium' ? await cx.newCDPSession(p) : null;
     const drag = async pts => {
       if (cdp) { const t = q => [{ x: q[0], y: q[1] }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: t(pts[0]) }); for (let i = 1; i < pts.length; i++) for (let k = 1; k <= 6; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: t([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k / 6, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k / 6]) }); await p.waitForTimeout(12); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }

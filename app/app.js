@@ -589,7 +589,7 @@ function rollWeather(rnd = Math.random) {
   }
   return news;
 }
-const wxOf = c => { const g = G(), w = g && g.wx && g.wx[c]; return w || null; };
+const wxOf = c => { const g = G(), w = g && g.wx && g.wx[c]; return w && myCount() >= 8 ? w : null; };
 const wxName = w => w.nm || WX[w.k].name;
 const wxBlock = c => { const w = wxOf(c); return !!w && w.k === 'storm'; };
 
@@ -624,6 +624,8 @@ function persOf(c) {
 const WXFX = {
   snow: { land: 1.6 }, sand: { no: ['art', 'missile'], gun: true }, rain: { no: ['tank', 'horse'] }, storm: { sea: 2.2, fly: true, no: ['heli'] }, heat: { grow: 0.5 }, fog: { hide: true }, squall: { fly: true, no: ['heli'] },
 };
+// 大国戦(opt.boss 1=大国 2=超大国): 首都を とると のこりの 兵が 第2の首都へ うつる(1回)。てきも 予告してから 札を つかう
+const BOSS = { move: [0, 7, 16], first: 20, every: [0, 17, 13], max: [0, 2, 4], warn: 1.5 };
 // opt = { c: 戦場の 国, adv: 自分の 始めの 兵の 倍率(0.85〜1.25), lvl: てきの かしこさ 0〜3, more: てきが 始めから もつ 街の 数, defend: 自分の 首都を まもる, defMul, rnd }
 function makeWar(opt) {
   const rnd = opt.rnd || Math.random, D = CITY[opt.c], foe = opt.defend ? 1 : 2, atk = 3 - foe; // foe = 首都を もっている 側
@@ -638,6 +640,7 @@ function makeWar(opt) {
   N[0].t = st[foe] + (foe === 2 ? Math.max(0, (N.length <= 5 ? 4 : 9) + ({ rush: -6, keep: 7 }[opt.pers] || 0)) : 0); far.t = st[atk]; // てきの 首都は はじめから 兵が 多い(いきなり 首都だけ ねらって おわらない ように)
   N.filter(n => !n.own).sort((a, b) => d2(a, N[0]) - d2(b, N[0])).slice(0, opt.more || 0).forEach(n => { n.own = foe; n.t = 8; });
   const W = { N, E, G: [], M: [], boost: { 1: 0, 2: 0 }, cd: { 1: WAR.CARD0, 2: WAR.CARD0 }, T: 0, over: false, win: false, why: '', ev: [], lost: { 1: 0, 2: 0 }, sent: { 1: 0, 2: 0 }, lvl: opt.lvl || 0, took: 0, fx: WXFX[opt.wx] || {}, pers: opt.pers || '' };
+  let capI = 0; W.capI = () => capI;
   const pers = W.pers, seaOf = (a, b) => E.some(e => e.sea && (e.a === a && e.b === b || e.a === b && e.b === a));
   W.can = k => !(W.fx.no || []).includes(k);
   const defOf = n => (n.fort ? WAR.FORT : 1) * (n.own === 0 ? 1 : (n.cap ? 1.3 : n.base ? 1.1 : 1) * (n.own === 2 ? opt.defMul || 1 : 1));
@@ -682,7 +685,7 @@ function makeWar(opt) {
   const end = (win, why) => { if (W.over) return; W.over = true; W.win = win; W.why = why; W.ev.push({ k: 'end', win, why }); };
   W.step = dt => {
     if (W.over) return; W.T += dt; W.boost[1] -= dt; W.boost[2] -= dt; W.cd[1] -= dt; W.cd[2] -= dt; // 札は 1まい つかうと つぎまで まつ(つづけて つかって すぐ おわらない ように)
-    for (const m of W.M) { m.t -= dt; if (m.t > 0) continue; const n = N[m.i], k = Math.min(n.t, Math.max(WAR.MISMIN, n.t * (1 - WAR.MIS))); n.t -= k; if (n.own) W.lost[n.own] += k; n.hit = 1; W.ev.push({ k: 'art', i: m.i, n: Math.round(k) }); }
+    for (const m of W.M) { m.t -= dt; if (m.t > 0) continue; const n = N[m.i]; if (m.k === 'heli') { if (N[m.src].own === m.own && n.own !== m.own) W.send([m.src], m.i, m.own, 'heli'); continue; } if (m.k === 'art') { W.art(m.i); continue; } const k = Math.min(n.t, Math.max(WAR.MISMIN, n.t * (1 - WAR.MIS))); n.t -= k; if (n.own) W.lost[n.own] += k; n.hit = 1; W.ev.push({ k: 'art', i: m.i, n: Math.round(k) }); }
     W.M = W.M.filter(m => m.t > 0);
     for (const n of N) { n.hit = Math.max(0, n.hit - dt * 3); if (n.own && !n.sg.length && n.t < W.full(n)) n.t = Math.min(W.full(n), n.t + W.grow(n) * dt); }
     // とりで: となりの てきの 街を うつ(兵は 1より へらない = とりでだけでは 取れない)
@@ -712,7 +715,11 @@ function makeWar(opt) {
       }
       n.sg = n.sg.filter(s => s.n > 0.01);
     }
-    if (N[0].own !== foe) return end(foe === 2, 'cap'); // 首都が おちた
+    if (N[capI].own !== foe) { // 首都が おちた
+      const nx = opt.boss && !W.phase2 && N.filter(n => n.own === foe).sort((a, b) => b.t + (b.sp ? 4 : 0) - a.t - (a.sp ? 4 : 0))[0];
+      if (!nx) return end(foe === 2, 'cap');
+      W.phase2 = true; N[capI].cap = false; capI = nx.i; nx.cap = true; const add = Math.round(BOSS.move[opt.boss] * (1 - Math.min(0.8, (opt.hurt || 0) * 1.6))); nx.t += add; W.ev.push({ k: 'cap2', i: nx.i, n: add });
+    }
     if (!N.some(n => n.own === atk) && !W.G.some(g => g.own === atk) && !N.some(n => n.sg.some(s => s.own === atk))) return end(atk === 2, 'all');
     if (W.T >= WAR.TMAX) end(opt.defend ? true : W.count(1) > W.count(2) || (W.count(1) === W.count(2) && W.sum(1) > W.sum(2)), 'time');
   };
@@ -753,9 +760,19 @@ function makeWar(opt) {
   };
   const defendCap = own => N.find(n => (n.cap || n.base) && n.own === 3 - own);
   W.random = own => { const s = N.filter(n => n.own === own && n.t >= 2); if (!s.length) return; const a = s[Math.floor(rnd() * s.length)]; W.send([a.i], a.nb[Math.floor(rnd() * a.nb.length)], own); };
+  // 大国の 札: 1.5びょう前に ねらう 街が わかる(兵を 外へ 送れば よけられる)
+  let bossT = BOSS.first, bossN = 0;
+  const bossCard = dt => {
+    if (!opt.boss || bossN >= BOSS.max[opt.boss] - ((opt.hurt || 0) > 0.3 ? 1 : 0) || (bossT -= dt) > 0) return; const own = N.filter(n => n.own === 1); if (!own.length) return;
+    const heli = opt.boss === 2 && bossN % 2 === 1 && W.can('heli'), warn = BOSS.warn * (opt.ease ? 1.7 : 1); let m = null;
+    if (heli) { const s = N.filter(n => n.own === 2 && n.t > 14).sort((a, b) => b.t - a.t)[0], t = own.slice().sort((a, b) => a.t - b.t)[0]; if (s) m = { k: 'heli', src: s.i, i: t.i }; }
+    else if (W.can('art')) { const t = own.slice().sort((a, b) => b.t - a.t)[0]; if (t.t >= 14) m = { k: 'art', i: t.i }; }
+    if (!m) { bossT = 3; return; } bossN++; bossT = BOSS.every[opt.boss] * (opt.ease ? 1.3 : 1); Object.assign(m, { own: 2, t: warn }); W.M.push(m); W.ev.push({ k: 'warn', i: m.i, c: m.k });
+  };
   let next = 5 - (opt.lvl || 0) * 0.7;
   let peek = 8;
   W.enemy = dt => {
+    bossCard(dt);
     if (pers === 'sly' && (peek -= dt) < 0) { // からに なった 街を すぐ ねらう
       peek = (2.6 - 0.4 * (opt.lvl || 0)) * (opt.ease ? 1.6 : 1); const t = N.filter(n => n.own === 1 && n.t < 8 && !W.G.some(g => g.own === 2 && g.path[g.path.length - 1] === n.i)).sort((a, b) => a.t - b.t);
       for (const n of t) { const s = n.nb.map(k => N[k]).filter(m => m.own === 2 && Math.floor(m.t / 2) > n.t + 3).sort((a, b) => b.t - a.t)[0]; if (s) { W.send([s.i], n.i, 2); break; } }
@@ -769,7 +786,8 @@ const EASE = { adv: 1.1, slow: 1.15, grow: 0.9 };
 function warSetup(c, f, defend) {
   const g = G(), h = defend ? 0 : g.hurt[c] || 0, r = myValue() / Math.max(1, f.V), t = BY[f.owner].tier;
   const lvl = clamp([0, 0.8, 1.4][t - 1] + (BY[c].rank > 0.6 ? 0.3 : 0) + [-0.5, 0.1, 0.8][g.diff] + Math.min(0.8, myCount() / 75) - h * 1.5, 0, 3);
-  return { c, lvl, pers: defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
+  const n = myCount(); // 新しい ことは すこしずつ: 2か国めから 特別な 街、5か国から 性格、8か国から 天気(wxOf)
+  return { c, lvl, noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
 }
 
 // ---------- 兵・戦車の 絵(自作。キャンバスに 図形で 描く)と バトルの 画面
@@ -1122,7 +1140,9 @@ function battleScreen(opt) {
         if (e.own === 1) { puff(q[0], q[1], 14, '#ffe27a'); word(q[0], q[1] - R - 16, 'とった!', '#ffe27a'); shake = 0.25; SE.play('star'); }
         else if (e.prev === 1) { word(q[0], q[1] - R - 16, 'とられた', '#cfd8ff'); shake = 0.25; SE.play('ng'); }
         if (N[e.i].sp && e.own === 1) { const s = SPOT[N[e.i].sp]; say(`${s.icon} ${s.name}を とった! ${s.say}`); }
-      } else if (e.k === 'gun') { const b = P[e.to]; fx.push({ k: 'b', x: q[0], y: q[1] - R * 0.6, x2: b[0], y2: b[1], t: 0, T: 0.45, c: e.own === 1 ? col.main : FOE }); }
+      } else if (e.k === 'cap2') { fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 1, c: '#ffd23e' }); word(q[0], q[1] - R - 16, '＋' + e.n, '#ffe27a'); shake = 0.5; SE.play('perfect'); say('🏰 のこりの 兵が あつまった! 2つ目の 首都も とろう'); big2('首都を とった!<small>てきの 首都が うつった。もう ひとつ!</small>'); }
+      else if (e.k === 'warn') { SE.play('ng'); word(q[0], q[1] - R - 26, '⚠️', '#fff'); say(e.c === 'art' ? '⚠️ 大砲が ねらっている! 兵を 外へ 送って よけよう' : '⚠️ ヘリが 来る! その 街に 兵を あつめよう'); }
+      else if (e.k === 'gun') { const b = P[e.to]; fx.push({ k: 'b', x: q[0], y: q[1] - R * 0.6, x2: b[0], y2: b[1], t: 0, T: 0.45, c: e.own === 1 ? col.main : FOE }); }
       else if (e.k === 'medic') { word(q[0], q[1] - R - 14, '＋' + e.n, '#9dffb0'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: '#39c46a' }); SE.play('ok'); }
       else if (e.k === 'fort') { word(q[0], q[1] - R - 14, '🛡️ とりで!', '#fff'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: SPOT.fort.col }); SE.play('star'); }
       else if (e.k === 'sup') { N.forEach((n, i) => { if (n.own === e.own) fx.push({ k: 'r', x: P[i][0], y: P[i][1], t: 0, T: 0.8, c: '#39c46a' }); }); say('補給車: 自分の 街の 兵が はやく ふえる!'); SE.play('star'); }
@@ -1133,11 +1153,13 @@ function battleScreen(opt) {
     }
     W.ev.length = 0;
   }
+  const big2 = h => { const el = $('#wbig'); el.hidden = false; el.className = 'wbig win up'; el.innerHTML = h; setTimeout(() => { if (!W.over && el.isConnected) el.hidden = true; }, 1700); };
+  const BW = opt.setup.boss && !defend;
   function finish(e) {
     over = 0.001; armed = -1; drag = null; sel = -1; cardsUI();
-    if (e.why !== 'time') { keepOld(); whole = e.win ? opt.me : opt.foe; paint(LB); wave = { i: 0, t: 0, T: 1.1 }; shake = 0.9; BSE.boom(true); ['#ffe27a', '#ff8a3a', '#fff', col.main].forEach(c => puff(P[0][0], P[0][1], 16, c)); }
+    if (e.why !== 'time') { keepOld(); whole = e.win ? opt.me : opt.foe; paint(LB); wave = { i: W.capI(), t: 0, T: 1.1 }; shake = 0.9; BSE.boom(true); ['#ffe27a', '#ff8a3a', '#fff', col.main].forEach(c => puff(P[W.capI()][0], P[W.capI()][1], 16, c)); }
     const el = $('#wbig'), n = `<small>街の 数 ${W.count(1)} 対 ${W.count(2)}</small>`; el.hidden = false; el.className = 'wbig ' + (e.win ? 'win' : 'lose');
-    el.innerHTML = e.win ? (e.why === 'cap' ? `🏰 首都を とった!<small>${esc(BY[opt.setup.c].n)}が 自分の 国旗に</small>` : e.why === 'all' ? 'てきを おいだした!' : defend ? 'まもりきった!' : '時間ぎれ… 勝ち!' + n)
+    el.innerHTML = e.win && BW ? `🎆 ${opt.setup.boss === 2 ? '超大国' : '大国'} ${esc(BY[opt.setup.c].n)}に 勝った!<small>${e.why === 'cap' ? '2つの 首都を ぜんぶ とった!' : e.why === 'all' ? 'てきを おいだした!' : '時間ぎれ… 街の 数で 勝ち!'}</small>` : e.win ? (e.why === 'cap' ? `🏰 首都を とった!<small>${esc(BY[opt.setup.c].n)}が 自分の 国旗に</small>` : e.why === 'all' ? 'てきを おいだした!' : defend ? 'まもりきった!' : '時間ぎれ… 勝ち!' + n)
       : e.why === 'time' ? '時間ぎれ… まけ' + n : defend ? '首都を とられた…' : '自分の 街が なくなった…';
     SE.play(e.win ? 'clear' : 'over');
   }
@@ -1204,7 +1226,9 @@ function battleScreen(opt) {
     if (!paused && !W.over && !document.hidden) { W.enemy(dt); W.step(dt); }
     if (P.length) events(); sayT -= dt; hint(); cdUI(); if (shake > 0) shake -= dt; if (P.length) draw(T, dt);
     const a = W.sum(1), b = W.sum(2); $('#wbL').style.width = a / Math.max(1, a + b) * 100 + '%'; $('#wbn').textContent = `${Math.round(a)} ⚔️ ${W.fx.hide ? '?' : Math.round(b)}`; $('#wtm').textContent = Math.max(0, Math.ceil(WAR.TMAX - W.T));
-    if (!over || sent) return; over += dt; if (over < 2.6) return; sent = true;
+    if (!over || sent) return; over += dt;
+    if (BW && W.win && over < 4 && Math.floor(over * 3.2) !== Math.floor((over - dt) * 3.2)) { const x = vw * (0.12 + Math.random() * 0.76), y = vh * (0.08 + Math.random() * 0.8), c = ['#ffe27a', '#ff6a5a', '#7ad8ff', '#9dffb0', '#ffb3f0'][Math.floor(Math.random() * 5)]; puff(x, y, 26, c); puff(x, y, 12, '#fff'); fx.push({ k: 'r', x, y, t: 0, T: 0.7, c }); BSE.boom(false); } // 大国に 勝った 花火
+    if (over < (BW && W.win ? 4.6 : 2.6)) return; sent = true;
     // たおれた 兵の わりあいだけ 軍も へる(自分は 歩兵だけ・少し)。勝ったら てきの ほりょが ふえる
     const lr = W.lost[1] / (W.lost[1] + a + 1), kr = W.lost[2] / (W.lost[2] + b + 1), dL = {}, dR = {};
     for (const t of ['inf', 'elite']) dL[t] = Math.round((opt.army[t] || 0) * 0.3 * lr);
@@ -1283,7 +1307,8 @@ function battleScreen(opt) {
   function missile(m, T) { // ねらわれた 街: しるしと のこりの びょう。さいごに 上から おちる
     const q = P[m.i], r = R + 12 + Math.sin(T * 12) * 2; ctx.lineWidth = 4; ctx.strokeStyle = '#ff3b2f'; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.stroke();
     for (let a = 0; a < 4; a++) { const c = Math.cos(a * Math.PI / 2), s = Math.sin(a * Math.PI / 2); ctx.beginPath(); ctx.moveTo(q[0] + c * (r - 6), q[1] + s * (r - 6)); ctx.lineTo(q[0] + c * (r + 8), q[1] + s * (r + 8)); ctx.stroke(); }
-    if (m.t > 0.7) txt(String(Math.ceil(m.t)), q[0], q[1] - r - 12, 20, '#ff3b2f', '#fff', 5); else drawSpr(ctx, 'missile', m.own === 1 ? colKey(col) : 'enemy', q[0], q[1] - m.t * 320, 1, 1, Math.PI / 2, 1, true);
+    if (m.k === 'heli' || m.k === 'art') txt(m.k === 'heli' ? '🚁' : '💥', q[0], q[1] - r - 14, 22, '#ff3b2f', '#fff', 5);
+    else if (m.t > 0.7) txt(String(Math.ceil(m.t)), q[0], q[1] - r - 12, 20, '#ff3b2f', '#fff', 5); else drawSpr(ctx, 'missile', m.own === 1 ? colKey(col) : 'enemy', q[0], q[1] - m.t * 320, 1, 1, Math.PI / 2, 1, true);
   }
   function sky(T) { // 天気の 見た目(数字が 読める くらいに うすく)
     const k = opt.setup.wx, tint = { snow: 'rgba(235,245,255,.16)', sand: 'rgba(214,160,70,.28)', rain: 'rgba(40,60,90,.2)', storm: 'rgba(40,60,90,.26)', heat: 'rgba(255,120,30,.16)', fog: 'rgba(225,232,238,.34)', squall: 'rgba(40,60,90,.24)' }[k];
@@ -1324,7 +1349,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver3.2</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver4.0</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -1344,7 +1369,6 @@ function howTo() {
     <li><b>黄色く 光る 国</b>を せめられる。海の 国からは 🚢 船でも 行ける。</li>
     <li>バトルは「街とり」。<b>自分の 街から となりの 街へ ゆびで なぞる</b>と、兵の 半分が 進む。</li>
     <li>街の 数字より 多い 兵が 着くと、街が 自分の 国旗に かわる。🏰 <b>首都を とったら 勝ち!</b></li>
-    <li>🏭 <b>工場</b>は 兵が はやく ふえる。🛡️ <b>とりで</b>は となりの てきを うつ。✈️ <b>空港</b>は どの 街へも とべる。</li>
     <li>戦車や 大砲は、バトルで 1回ずつ 使う「札」。4まい えらんで もっていこう。</li>
     <li>ぜんぶの 国を とったら 世界統一!</li>
     <li>📱 iPhoneは、共有ボタンの「ホーム画面に 追加」から ひらくと 画面いっぱいに なるよ。</li></ol>`, 'わかった', '');
@@ -1423,7 +1447,7 @@ function mapScreen(note, focusC) {
     else {
       const f = foeOf(c), od = oddsOf(f.V, f.tier);
       el.innerHTML = `${flagImg(o, 'cfl')}<div class="cinfo"><b>${nameOf(c)}</b> ${tierTag(o)}${o !== c ? `<small>いまは ${nameOf(o)}の 国</small>` : ''}
-        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small><small>${PERS[persOf(c)].icon} ${PERS[persOf(c)].name}</small><small>${traitTags(c, f)}</small></div>
+        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small>${myCount() >= 5 ? `<small>${PERS[persOf(c)].icon} ${PERS[persOf(c)].name}</small>` : ''}<small>${traitTags(c, f)}</small></div>
         ${via ? `<button class="btn main" id="atk">⚔️ せめる</button>` : `<button class="btn" id="cx">まだ とおい</button>`}`;
       if (via) $('#atk').onclick = () => { SE.play('ok'); shopScreen(c); };
     }
@@ -1453,14 +1477,14 @@ function shopScreen(target) {
   const g = G(), hi = target ? attackable() : null, via = target ? hi.get(target) : null;
   const f = target ? foeOf(target) : null;
   const draw = () => {
-    const od = f ? oddsOf(f.V, f.tier) : null, hand = cardsNow(), pers = target && persOf(target), wx = target && wxOf(target), ng = t => wx && (WXFX[wx.k].no || []).includes(t);
+    const od = f ? oddsOf(f.V, f.tier) : null, hand = cardsNow(), pers = target && myCount() >= 5 && persOf(target), wx = target && wxOf(target), ng = t => wx && (WXFX[wx.k].no || []).includes(t);
     show(`<div class="phead"><button id="back" class="btn sm" data-noconfirm>← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
       <div class="shop ${target ? 'two' : ''}">
       ${target ? `<div class="vs">
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${spotsOf(target).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p><p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${(myCount() < 2 ? [] : spotsOf(target)).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p>${pers ? `<p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>` : ''}${f.tier >= 2 && ownerOf(target) === target ? '<p class="bossl">🏰🏰 首都が 2つ ある 大国戦!</p>' : ''}${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}
@@ -1494,8 +1518,21 @@ function unitRow(t) {
   const ck = cd ? `<div class="cks"><button class="btn sm ck" data-t="${t}" data-d="-1" data-noconfirm ${n ? '' : 'disabled'}>－</button><b>🎴${n}</b><button class="btn sm ck" data-t="${t}" data-d="1" data-noconfirm ${n < (g.army[t] || 0) ? '' : 'disabled'}>＋</button></div>` : `<button class="btn sm buy" data-t="${t}" data-n="10" ${g.coins < u.cost * 10 ? 'disabled' : ''}>+10<small>🪙${u.cost * 10}</small></button>`;
   return `<div class="urow">${pic}${info}<div class="ubtn">${ck}<button class="btn sm buy" data-t="${t}" data-n="1" ${g.coins < u.cost ? 'disabled' : ''}>買う<small>🪙${u.cost}</small></button><button class="btn sm up" data-t="${t}" ${lv >= 10 || g.coins < uc ? 'disabled' : ''}>⬆️強化<small>${lv >= 10 ? 'MAX' : '🪙' + fmt(uc)}</small></button></div></div>`;
 }
-function fight(target, f, sea) {
-  const g = G();
+// はじめて 出会った ものを、1回の バトルに 1つだけ みじかく 教える
+function lessonFor(st) {
+  if (!S.seen) S.seen = {}; if (window.__noLesson) return null; // 検査の 時だけ
+  const L = [], sp = st.noSpot ? [] : spotsOf(st.c).map(s => s[1]);
+  if (st.boss) L.push(['boss', '🏰 大国は 2だんがまえ', '首都を とっても、のこりの 兵が 2つ目の 首都へ うつるよ。2つとも とろう!']);
+  if (sp.includes('fac')) L.push(['fac', '🏭 工場の 街', 'とると 兵が はやく ふえるよ']);
+  if (sp.includes('air')) L.push(['air', '✈️ 空港の 街', 'とると どの 街へも とんで いけるよ。空港から なぞってみよう']);
+  if (sp.includes('fort')) L.push(['fort', '🛡️ とりでの 街', 'つながっている てきの 街を うちつづけるよ']);
+  if (st.wx) L.push(['wx-' + st.wx, `${WX[st.wx].icon} ${WX[st.wx].name}`, WX[st.wx].say + '。てきも 同じだよ']);
+  if (st.pers) L.push(['pers-' + st.pers, `${PERS[st.pers].icon} ${PERS[st.pers].name} てき`, PERS[st.pers].tip]);
+  return L.find(l => !S.seen[l[0]]) || null;
+}
+async function fight(target, f, sea) {
+  const g = G(), ls = lessonFor(warSetup(target, f, false));
+  if (ls) { S.seen[ls[0]] = 1; save(); await ask(`<b class="rh">${ls[1]}</b><p>${ls[2]}</p>`, 'わかった', ''); }
   battleScreen({ me: g.me, foe: ownerOf(target), setup: warSetup(target, f, false), cards: cardsNow(), army: g.army, en: f, terrain: f.terrain, myCol: g.color, done: res => {
     if (!res) { mapScreen('にげて きた', target); return; }
     res.sea = sea; res.sp = !!res.sp && res.win;

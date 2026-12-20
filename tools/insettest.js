@@ -7,7 +7,7 @@ const URL = process.env.URL || 'http://localhost:5431/';
   for (const [w, h, ins] of [[412, 893, { top: 38 }], [412, 760, { top: 38, bottom: 24 }], [375, 667, { top: 44, bottom: 34 }], [893, 412, { left: 38 }], [667, 375, { left: 44, right: 44, bottom: 21 }], [412, 760, {}]]) {
     const cx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await cx.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message)); const cdp = await cx.newCDPSession(p);
-    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: ins }); await p.goto(URL); await p.waitForTimeout(800);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: ins }); await p.addInitScript(() => { window.__noLesson = true; }); await p.goto(URL); await p.waitForTimeout(800);
     const I = Object.assign({ top: 0, bottom: 0, left: 0, right: 0 }, ins);
     const scr = {
       title: () => titleScreen(), setup: () => setupScreen(),

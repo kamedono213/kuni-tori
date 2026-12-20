@@ -3,7 +3,7 @@ const pw = require('C:/Users/user/Desktop/自作ゲーム/2_カードゲーム/D
 (async () => {
   for (const [eng, w, h] of [['chromium', 412, 760], ['webkit', 375, 553], ['webkit', 667, 330], ['chromium', 870, 400]]) {
     const b = await pw[eng].launch(), cx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: eng === 'chromium', deviceScaleFactor: 2 }), p = await cx.newPage(), errs = [], log = [];
-    p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:5431/'); await p.waitForTimeout(700);
+    p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => { window.__noLesson = true; }); await p.goto('http://localhost:5431/'); await p.waitForTimeout(700);
     const ok = (n, v) => log.push(n + ':' + (v ? 'OK' : 'NG'));
     const ui = sel => p.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel), at = i => p.evaluate(i => { const r = document.querySelector('.wcv').getBoundingClientRect(), q = WARDBG.P()[i]; return [q[0] + r.left, q[1] + r.top]; }, i);
     const tapXY = q => p.touchscreen.tap(q[0], q[1]), drag = async (a, z) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(...z, { steps: 8 }); await p.mouse.up(); };

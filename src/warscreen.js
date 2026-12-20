@@ -97,7 +97,9 @@ function battleScreen(opt) {
         if (e.own === 1) { puff(q[0], q[1], 14, '#ffe27a'); word(q[0], q[1] - R - 16, 'とった!', '#ffe27a'); shake = 0.25; SE.play('star'); }
         else if (e.prev === 1) { word(q[0], q[1] - R - 16, 'とられた', '#cfd8ff'); shake = 0.25; SE.play('ng'); }
         if (N[e.i].sp && e.own === 1) { const s = SPOT[N[e.i].sp]; say(`${s.icon} ${s.name}を とった! ${s.say}`); }
-      } else if (e.k === 'gun') { const b = P[e.to]; fx.push({ k: 'b', x: q[0], y: q[1] - R * 0.6, x2: b[0], y2: b[1], t: 0, T: 0.45, c: e.own === 1 ? col.main : FOE }); }
+      } else if (e.k === 'cap2') { fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 1, c: '#ffd23e' }); word(q[0], q[1] - R - 16, '＋' + e.n, '#ffe27a'); shake = 0.5; SE.play('perfect'); say('🏰 のこりの 兵が あつまった! 2つ目の 首都も とろう'); big2('首都を とった!<small>てきの 首都が うつった。もう ひとつ!</small>'); }
+      else if (e.k === 'warn') { SE.play('ng'); word(q[0], q[1] - R - 26, '⚠️', '#fff'); say(e.c === 'art' ? '⚠️ 大砲が ねらっている! 兵を 外へ 送って よけよう' : '⚠️ ヘリが 来る! その 街に 兵を あつめよう'); }
+      else if (e.k === 'gun') { const b = P[e.to]; fx.push({ k: 'b', x: q[0], y: q[1] - R * 0.6, x2: b[0], y2: b[1], t: 0, T: 0.45, c: e.own === 1 ? col.main : FOE }); }
       else if (e.k === 'medic') { word(q[0], q[1] - R - 14, '＋' + e.n, '#9dffb0'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: '#39c46a' }); SE.play('ok'); }
       else if (e.k === 'fort') { word(q[0], q[1] - R - 14, '🛡️ とりで!', '#fff'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: SPOT.fort.col }); SE.play('star'); }
       else if (e.k === 'sup') { N.forEach((n, i) => { if (n.own === e.own) fx.push({ k: 'r', x: P[i][0], y: P[i][1], t: 0, T: 0.8, c: '#39c46a' }); }); say('補給車: 自分の 街の 兵が はやく ふえる!'); SE.play('star'); }
@@ -108,11 +110,13 @@ function battleScreen(opt) {
     }
     W.ev.length = 0;
   }
+  const big2 = h => { const el = $('#wbig'); el.hidden = false; el.className = 'wbig win up'; el.innerHTML = h; setTimeout(() => { if (!W.over && el.isConnected) el.hidden = true; }, 1700); };
+  const BW = opt.setup.boss && !defend;
   function finish(e) {
     over = 0.001; armed = -1; drag = null; sel = -1; cardsUI();
-    if (e.why !== 'time') { keepOld(); whole = e.win ? opt.me : opt.foe; paint(LB); wave = { i: 0, t: 0, T: 1.1 }; shake = 0.9; BSE.boom(true); ['#ffe27a', '#ff8a3a', '#fff', col.main].forEach(c => puff(P[0][0], P[0][1], 16, c)); }
+    if (e.why !== 'time') { keepOld(); whole = e.win ? opt.me : opt.foe; paint(LB); wave = { i: W.capI(), t: 0, T: 1.1 }; shake = 0.9; BSE.boom(true); ['#ffe27a', '#ff8a3a', '#fff', col.main].forEach(c => puff(P[W.capI()][0], P[W.capI()][1], 16, c)); }
     const el = $('#wbig'), n = `<small>街の 数 ${W.count(1)} 対 ${W.count(2)}</small>`; el.hidden = false; el.className = 'wbig ' + (e.win ? 'win' : 'lose');
-    el.innerHTML = e.win ? (e.why === 'cap' ? `🏰 首都を とった!<small>${esc(BY[opt.setup.c].n)}が 自分の 国旗に</small>` : e.why === 'all' ? 'てきを おいだした!' : defend ? 'まもりきった!' : '時間ぎれ… 勝ち!' + n)
+    el.innerHTML = e.win && BW ? `🎆 ${opt.setup.boss === 2 ? '超大国' : '大国'} ${esc(BY[opt.setup.c].n)}に 勝った!<small>${e.why === 'cap' ? '2つの 首都を ぜんぶ とった!' : e.why === 'all' ? 'てきを おいだした!' : '時間ぎれ… 街の 数で 勝ち!'}</small>` : e.win ? (e.why === 'cap' ? `🏰 首都を とった!<small>${esc(BY[opt.setup.c].n)}が 自分の 国旗に</small>` : e.why === 'all' ? 'てきを おいだした!' : defend ? 'まもりきった!' : '時間ぎれ… 勝ち!' + n)
       : e.why === 'time' ? '時間ぎれ… まけ' + n : defend ? '首都を とられた…' : '自分の 街が なくなった…';
     SE.play(e.win ? 'clear' : 'over');
   }
@@ -179,7 +183,9 @@ function battleScreen(opt) {
     if (!paused && !W.over && !document.hidden) { W.enemy(dt); W.step(dt); }
     if (P.length) events(); sayT -= dt; hint(); cdUI(); if (shake > 0) shake -= dt; if (P.length) draw(T, dt);
     const a = W.sum(1), b = W.sum(2); $('#wbL').style.width = a / Math.max(1, a + b) * 100 + '%'; $('#wbn').textContent = `${Math.round(a)} ⚔️ ${W.fx.hide ? '?' : Math.round(b)}`; $('#wtm').textContent = Math.max(0, Math.ceil(WAR.TMAX - W.T));
-    if (!over || sent) return; over += dt; if (over < 2.6) return; sent = true;
+    if (!over || sent) return; over += dt;
+    if (BW && W.win && over < 4 && Math.floor(over * 3.2) !== Math.floor((over - dt) * 3.2)) { const x = vw * (0.12 + Math.random() * 0.76), y = vh * (0.08 + Math.random() * 0.8), c = ['#ffe27a', '#ff6a5a', '#7ad8ff', '#9dffb0', '#ffb3f0'][Math.floor(Math.random() * 5)]; puff(x, y, 26, c); puff(x, y, 12, '#fff'); fx.push({ k: 'r', x, y, t: 0, T: 0.7, c }); BSE.boom(false); } // 大国に 勝った 花火
+    if (over < (BW && W.win ? 4.6 : 2.6)) return; sent = true;
     // たおれた 兵の わりあいだけ 軍も へる(自分は 歩兵だけ・少し)。勝ったら てきの ほりょが ふえる
     const lr = W.lost[1] / (W.lost[1] + a + 1), kr = W.lost[2] / (W.lost[2] + b + 1), dL = {}, dR = {};
     for (const t of ['inf', 'elite']) dL[t] = Math.round((opt.army[t] || 0) * 0.3 * lr);
@@ -258,7 +264,8 @@ function battleScreen(opt) {
   function missile(m, T) { // ねらわれた 街: しるしと のこりの びょう。さいごに 上から おちる
     const q = P[m.i], r = R + 12 + Math.sin(T * 12) * 2; ctx.lineWidth = 4; ctx.strokeStyle = '#ff3b2f'; ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.stroke();
     for (let a = 0; a < 4; a++) { const c = Math.cos(a * Math.PI / 2), s = Math.sin(a * Math.PI / 2); ctx.beginPath(); ctx.moveTo(q[0] + c * (r - 6), q[1] + s * (r - 6)); ctx.lineTo(q[0] + c * (r + 8), q[1] + s * (r + 8)); ctx.stroke(); }
-    if (m.t > 0.7) txt(String(Math.ceil(m.t)), q[0], q[1] - r - 12, 20, '#ff3b2f', '#fff', 5); else drawSpr(ctx, 'missile', m.own === 1 ? colKey(col) : 'enemy', q[0], q[1] - m.t * 320, 1, 1, Math.PI / 2, 1, true);
+    if (m.k === 'heli' || m.k === 'art') txt(m.k === 'heli' ? '🚁' : '💥', q[0], q[1] - r - 14, 22, '#ff3b2f', '#fff', 5);
+    else if (m.t > 0.7) txt(String(Math.ceil(m.t)), q[0], q[1] - r - 12, 20, '#ff3b2f', '#fff', 5); else drawSpr(ctx, 'missile', m.own === 1 ? colKey(col) : 'enemy', q[0], q[1] - m.t * 320, 1, 1, Math.PI / 2, 1, true);
   }
   function sky(T) { // 天気の 見た目(数字が 読める くらいに うすく)
     const k = opt.setup.wx, tint = { snow: 'rgba(235,245,255,.16)', sand: 'rgba(214,160,70,.28)', rain: 'rgba(40,60,90,.2)', storm: 'rgba(40,60,90,.26)', heat: 'rgba(255,120,30,.16)', fog: 'rgba(225,232,238,.34)', squall: 'rgba(40,60,90,.24)' }[k];

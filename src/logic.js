@@ -231,6 +231,6 @@ function rollWeather(rnd = Math.random) {
   }
   return news;
 }
-const wxOf = c => { const g = G(), w = g && g.wx && g.wx[c]; return w || null; };
+const wxOf = c => { const g = G(), w = g && g.wx && g.wx[c]; return w && myCount() >= 8 ? w : null; };
 const wxName = w => w.nm || WX[w.k].name;
 const wxBlock = c => { const w = wxOf(c); return !!w && w.k === 'storm'; };

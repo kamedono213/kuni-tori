@@ -2,7 +2,7 @@
 const pw = require('C:/Users/user/Desktop/自作ゲーム/2_カードゲーム/DigimonCard/node_modules/playwright');
 (async () => {
   for (const [eng, w, h] of [['chromium', 412, 760], ['webkit', 375, 553], ['webkit', 667, 330]]) {
-    const b = await pw[eng].launch(), p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 2 })).newPage(), errs = [], log = []; p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:5431/'); await p.waitForTimeout(700);
+    const b = await pw[eng].launch(), p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 2 })).newPage(), errs = [], log = []; p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => { window.__noLesson = true; }); await p.goto('http://localhost:5431/'); await p.waitForTimeout(700);
     for (const k of ['snow', 'sand', 'rain', 'storm', 'heat', 'fog', 'squall']) {
       await p.evaluate(k => { S.g = newGame('pt', 'red', 1, 'normal'); CARDS.forEach(t => { S.g.army[t] = 2; }); S.g.own.es = 'pt'; S.g.cards = { sand: ['art', 'missile', 'tank', 'medic'], rain: ['tank', 'horse', 'art', 'medic'] }[k] || ['heli', 'tank', 'art', 'medic']; S.g.cardSet = true; fixG(S.g); S.g.wx = { fr: { k, t: 2 } }; mapScreen(); }, k);
       if (k === 'snow') { await p.waitForTimeout(700); await p.evaluate(() => { lastFocus = 'fr'; shopScreen('fr'); }); await p.waitForTimeout(300); await p.tap('#back'); await p.waitForTimeout(500); }

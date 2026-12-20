@@ -2,7 +2,7 @@
 const pw = require('C:/Users/user/Desktop/自作ゲーム/2_カードゲーム/DigimonCard/node_modules/playwright');
 (async () => {
   for (const [w, h] of [[412, 760], [375, 553], [667, 330]]) {
-    const b = await pw.webkit.launch(), p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true })).newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:5431/'); await p.waitForTimeout(800);
+    const b = await pw.webkit.launch(), p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true })).newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.addInitScript(() => { window.__noLesson = true; }); await p.goto('http://localhost:5431/'); await p.waitForTimeout(800);
     // Ver2.1 の ころの きろく(cards なし・いまは 買えない 兵器・首都の とちゅう)
     const old = await p.evaluate(() => { const a = { inf: 40, tank: 3, horse: 5, jet: 2, ship: 1, elite: 4 }; S.g = { me: 'pt', color: 'blue', diff: 1, mode: 'normal', own: { es: 'pt', fr: 'pt' }, coins: 777, army: a, lv: { inf: 3 }, hurt: {}, wins: 5, battles: 6, start: 1, deck: ['inf', 'ship'], st: { sea: 1 }, siege: { de: 1 }, cont: {}, ach: { own5: 1 }, wx: { ru: { k: 'snow', t: 2 } }, peak: 900 }; save(); S = fillSave(JSON.parse(localStorage.getItem('kunitori-v1'))); mapScreen(); shopScreen('de'); return [G().coins, G().army.ship, myCount(), cardsNow().join()]; });
     await p.waitForTimeout(500); const shop = await p.evaluate(() => [...document.querySelectorAll('.urow')].map(e => e.querySelector('b').textContent.trim()).join('/'));

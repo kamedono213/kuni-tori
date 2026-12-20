@@ -1,0 +1,16 @@
+// 大国戦(2つの 首都・てきの 札・勝った 花火)と、はじめて 教える まど(1戦に 1つ・2回めは 出ない)を 見る。先に serve。実行: node tools/bosstest.js
+const pw = require('C:/Users/user/Desktop/自作ゲーム/2_カードゲーム/DigimonCard/node_modules/playwright');
+(async () => {
+  for (const [eng, w, h] of [['chromium', 412, 760], ['webkit', 375, 553], ['webkit', 667, 330]]) {
+    const b = await pw[eng].launch(), p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, deviceScaleFactor: 2 })).newPage(), errs = [], log = [], ok = (n, v) => log.push(n + ':' + (v ? 'OK' : 'NG')); p.on('pageerror', e => errs.push(e.message));
+    await p.goto('http://localhost:5431/'); await p.waitForTimeout(700);
+    await p.evaluate(() => { S.g = newGame('pt', 'red', 1, 'normal'); CARDS.forEach(t => { S.g.army[t] = 2; }); CT.slice(60, 70).forEach(c => { S.g.own[c.c] = 'pt'; }); S.g.own.es = 'pt'; delete S.g.own.fr; fixG(S.g); S.g.wx = { fr: { k: 'snow', t: 5 } }; shopScreen('fr'); });
+    await p.waitForTimeout(400); await p.screenshot({ path: `shots/boss-prep-${w}.png` }); ok('たたかうボタン', await p.evaluate(() => { const r = document.querySelector('#fight').getBoundingClientRect(); return r.bottom <= document.querySelector('.vs').getBoundingClientRect().bottom + 1; }));
+    const seen = []; for (let i = 0; i < 6; i++) { await p.evaluate(() => { shopScreen('fr'); }); await p.waitForTimeout(150); await p.tap('#fight'); await p.waitForTimeout(350); const m = await p.$('.modal .rh'); if (!m) { seen.push('なし'); break; } seen.push(await m.evaluate(e => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach(r => r.remove()); return c.textContent; })); if (!i) await p.screenshot({ path: `shots/lesson-${w}.png` }); await p.tap('#askY'); await p.waitForTimeout(200); if (await p.$('.modal')) ok('1つだけ', false); await p.evaluate(() => { cleanup && cleanup(); cleanup = null; }); }
+    log.push('教える: ' + seen.join('→')); ok('同じものは 1回だけ', new Set(seen).size === seen.length);
+    await p.evaluate(() => { const W = WARDBG.W; W.N.forEach(n => { if (n.own === 1) n.t = 30; }); W.T = 19.5; }); await p.waitForFunction(() => WARDBG.W.M.length, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(150); await p.screenshot({ path: `shots/boss-warn-${w}.png` }); ok('てきの札の 予告', await p.evaluate(() => WARDBG.W.M.length > 0)); await p.waitForTimeout(2200);
+    await p.evaluate(() => { const W = WARDBG.W, me = W.N.find(n => n.own === 1); me.t = 90; W.N[0].t = 3; W.send([me.i], 0, 1, 'heli'); }); await p.waitForFunction(() => WARDBG.W.phase2 || WARDBG.W.over, null, { timeout: 60000 }); await p.waitForTimeout(350); await p.screenshot({ path: `shots/boss-cap2-${w}.png` }); ok('2つ目の 首都', await p.evaluate(() => WARDBG.W.phase2 && !WARDBG.W.over && WARDBG.W.N.filter(n => n.cap).length === 1));
+    await p.evaluate(() => { const W = WARDBG.W, i = W.capI(), me = W.N.filter(n => n.own === 1).sort((a, b) => b.t - a.t)[0]; me.t = 99; W.N[i].t = 2; W.send([me.i], i, 1, 'heli'); }); await p.waitForFunction(() => WARDBG.W.over, null, { timeout: 60000 }); await p.waitForTimeout(1900); await p.screenshot({ path: `shots/boss-win-${w}.png` }); ok('勝ち', await p.evaluate(() => WARDBG.W.win)); await p.waitForSelector('#askY', { timeout: 20000 }); ok('けっか', true);
+    console.log(eng, w + 'x' + h, log.join(' '), 'エラー', errs.join('|') || 'なし'); await b.close();
+  }
+})();

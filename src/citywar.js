@@ -29,6 +29,8 @@ function persOf(c) {
 const WXFX = {
   snow: { land: 1.6 }, sand: { no: ['art', 'missile'], gun: true }, rain: { no: ['tank', 'horse'] }, storm: { sea: 2.2, fly: true, no: ['heli'] }, heat: { grow: 0.5 }, fog: { hide: true }, squall: { fly: true, no: ['heli'] },
 };
+// 大国戦(opt.boss 1=大国 2=超大国): 首都を とると のこりの 兵が 第2の首都へ うつる(1回)。てきも 予告してから 札を つかう
+const BOSS = { move: [0, 7, 16], first: 20, every: [0, 17, 13], max: [0, 2, 4], warn: 1.5 };
 // opt = { c: 戦場の 国, adv: 自分の 始めの 兵の 倍率(0.85〜1.25), lvl: てきの かしこさ 0〜3, more: てきが 始めから もつ 街の 数, defend: 自分の 首都を まもる, defMul, rnd }
 function makeWar(opt) {
   const rnd = opt.rnd || Math.random, D = CITY[opt.c], foe = opt.defend ? 1 : 2, atk = 3 - foe; // foe = 首都を もっている 側
@@ -43,6 +45,7 @@ function makeWar(opt) {
   N[0].t = st[foe] + (foe === 2 ? Math.max(0, (N.length <= 5 ? 4 : 9) + ({ rush: -6, keep: 7 }[opt.pers] || 0)) : 0); far.t = st[atk]; // てきの 首都は はじめから 兵が 多い(いきなり 首都だけ ねらって おわらない ように)
   N.filter(n => !n.own).sort((a, b) => d2(a, N[0]) - d2(b, N[0])).slice(0, opt.more || 0).forEach(n => { n.own = foe; n.t = 8; });
   const W = { N, E, G: [], M: [], boost: { 1: 0, 2: 0 }, cd: { 1: WAR.CARD0, 2: WAR.CARD0 }, T: 0, over: false, win: false, why: '', ev: [], lost: { 1: 0, 2: 0 }, sent: { 1: 0, 2: 0 }, lvl: opt.lvl || 0, took: 0, fx: WXFX[opt.wx] || {}, pers: opt.pers || '' };
+  let capI = 0; W.capI = () => capI;
   const pers = W.pers, seaOf = (a, b) => E.some(e => e.sea && (e.a === a && e.b === b || e.a === b && e.b === a));
   W.can = k => !(W.fx.no || []).includes(k);
   const defOf = n => (n.fort ? WAR.FORT : 1) * (n.own === 0 ? 1 : (n.cap ? 1.3 : n.base ? 1.1 : 1) * (n.own === 2 ? opt.defMul || 1 : 1));
@@ -87,7 +90,7 @@ function makeWar(opt) {
   const end = (win, why) => { if (W.over) return; W.over = true; W.win = win; W.why = why; W.ev.push({ k: 'end', win, why }); };
   W.step = dt => {
     if (W.over) return; W.T += dt; W.boost[1] -= dt; W.boost[2] -= dt; W.cd[1] -= dt; W.cd[2] -= dt; // 札は 1まい つかうと つぎまで まつ(つづけて つかって すぐ おわらない ように)
-    for (const m of W.M) { m.t -= dt; if (m.t > 0) continue; const n = N[m.i], k = Math.min(n.t, Math.max(WAR.MISMIN, n.t * (1 - WAR.MIS))); n.t -= k; if (n.own) W.lost[n.own] += k; n.hit = 1; W.ev.push({ k: 'art', i: m.i, n: Math.round(k) }); }
+    for (const m of W.M) { m.t -= dt; if (m.t > 0) continue; const n = N[m.i]; if (m.k === 'heli') { if (N[m.src].own === m.own && n.own !== m.own) W.send([m.src], m.i, m.own, 'heli'); continue; } if (m.k === 'art') { W.art(m.i); continue; } const k = Math.min(n.t, Math.max(WAR.MISMIN, n.t * (1 - WAR.MIS))); n.t -= k; if (n.own) W.lost[n.own] += k; n.hit = 1; W.ev.push({ k: 'art', i: m.i, n: Math.round(k) }); }
     W.M = W.M.filter(m => m.t > 0);
     for (const n of N) { n.hit = Math.max(0, n.hit - dt * 3); if (n.own && !n.sg.length && n.t < W.full(n)) n.t = Math.min(W.full(n), n.t + W.grow(n) * dt); }
     // とりで: となりの てきの 街を うつ(兵は 1より へらない = とりでだけでは 取れない)
@@ -117,7 +120,11 @@ function makeWar(opt) {
       }
       n.sg = n.sg.filter(s => s.n > 0.01);
     }
-    if (N[0].own !== foe) return end(foe === 2, 'cap'); // 首都が おちた
+    if (N[capI].own !== foe) { // 首都が おちた
+      const nx = opt.boss && !W.phase2 && N.filter(n => n.own === foe).sort((a, b) => b.t + (b.sp ? 4 : 0) - a.t - (a.sp ? 4 : 0))[0];
+      if (!nx) return end(foe === 2, 'cap');
+      W.phase2 = true; N[capI].cap = false; capI = nx.i; nx.cap = true; const add = Math.round(BOSS.move[opt.boss] * (1 - Math.min(0.8, (opt.hurt || 0) * 1.6))); nx.t += add; W.ev.push({ k: 'cap2', i: nx.i, n: add });
+    }
     if (!N.some(n => n.own === atk) && !W.G.some(g => g.own === atk) && !N.some(n => n.sg.some(s => s.own === atk))) return end(atk === 2, 'all');
     if (W.T >= WAR.TMAX) end(opt.defend ? true : W.count(1) > W.count(2) || (W.count(1) === W.count(2) && W.sum(1) > W.sum(2)), 'time');
   };
@@ -158,9 +165,19 @@ function makeWar(opt) {
   };
   const defendCap = own => N.find(n => (n.cap || n.base) && n.own === 3 - own);
   W.random = own => { const s = N.filter(n => n.own === own && n.t >= 2); if (!s.length) return; const a = s[Math.floor(rnd() * s.length)]; W.send([a.i], a.nb[Math.floor(rnd() * a.nb.length)], own); };
+  // 大国の 札: 1.5びょう前に ねらう 街が わかる(兵を 外へ 送れば よけられる)
+  let bossT = BOSS.first, bossN = 0;
+  const bossCard = dt => {
+    if (!opt.boss || bossN >= BOSS.max[opt.boss] - ((opt.hurt || 0) > 0.3 ? 1 : 0) || (bossT -= dt) > 0) return; const own = N.filter(n => n.own === 1); if (!own.length) return;
+    const heli = opt.boss === 2 && bossN % 2 === 1 && W.can('heli'), warn = BOSS.warn * (opt.ease ? 1.7 : 1); let m = null;
+    if (heli) { const s = N.filter(n => n.own === 2 && n.t > 14).sort((a, b) => b.t - a.t)[0], t = own.slice().sort((a, b) => a.t - b.t)[0]; if (s) m = { k: 'heli', src: s.i, i: t.i }; }
+    else if (W.can('art')) { const t = own.slice().sort((a, b) => b.t - a.t)[0]; if (t.t >= 14) m = { k: 'art', i: t.i }; }
+    if (!m) { bossT = 3; return; } bossN++; bossT = BOSS.every[opt.boss] * (opt.ease ? 1.3 : 1); Object.assign(m, { own: 2, t: warn }); W.M.push(m); W.ev.push({ k: 'warn', i: m.i, c: m.k });
+  };
   let next = 5 - (opt.lvl || 0) * 0.7;
   let peek = 8;
   W.enemy = dt => {
+    bossCard(dt);
     if (pers === 'sly' && (peek -= dt) < 0) { // からに なった 街を すぐ ねらう
       peek = (2.6 - 0.4 * (opt.lvl || 0)) * (opt.ease ? 1.6 : 1); const t = N.filter(n => n.own === 1 && n.t < 8 && !W.G.some(g => g.own === 2 && g.path[g.path.length - 1] === n.i)).sort((a, b) => a.t - b.t);
       for (const n of t) { const s = n.nb.map(k => N[k]).filter(m => m.own === 2 && Math.floor(m.t / 2) > n.t + 3).sort((a, b) => b.t - a.t)[0]; if (s) { W.send([s.i], n.i, 2); break; } }
@@ -174,5 +191,6 @@ const EASE = { adv: 1.1, slow: 1.15, grow: 0.9 };
 function warSetup(c, f, defend) {
   const g = G(), h = defend ? 0 : g.hurt[c] || 0, r = myValue() / Math.max(1, f.V), t = BY[f.owner].tier;
   const lvl = clamp([0, 0.8, 1.4][t - 1] + (BY[c].rank > 0.6 ? 0.3 : 0) + [-0.5, 0.1, 0.8][g.diff] + Math.min(0.8, myCount() / 75) - h * 1.5, 0, 3);
-  return { c, lvl, pers: defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
+  const n = myCount(); // 新しい ことは すこしずつ: 2か国めから 特別な 街、5か国から 性格、8か国から 天気(wxOf)
+  return { c, lvl, noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
 }

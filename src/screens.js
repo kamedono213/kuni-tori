@@ -14,7 +14,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver3.2</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver4.0</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -34,7 +34,6 @@ function howTo() {
     <li><b>黄色く 光る 国</b>を せめられる。海の 国からは 🚢 船でも 行ける。</li>
     <li>バトルは「街とり」。<b>自分の 街から となりの 街へ ゆびで なぞる</b>と、兵の 半分が 進む。</li>
     <li>街の 数字より 多い 兵が 着くと、街が 自分の 国旗に かわる。🏰 <b>首都を とったら 勝ち!</b></li>
-    <li>🏭 <b>工場</b>は 兵が はやく ふえる。🛡️ <b>とりで</b>は となりの てきを うつ。✈️ <b>空港</b>は どの 街へも とべる。</li>
     <li>戦車や 大砲は、バトルで 1回ずつ 使う「札」。4まい えらんで もっていこう。</li>
     <li>ぜんぶの 国を とったら 世界統一!</li>
     <li>📱 iPhoneは、共有ボタンの「ホーム画面に 追加」から ひらくと 画面いっぱいに なるよ。</li></ol>`, 'わかった', '');
@@ -113,7 +112,7 @@ function mapScreen(note, focusC) {
     else {
       const f = foeOf(c), od = oddsOf(f.V, f.tier);
       el.innerHTML = `${flagImg(o, 'cfl')}<div class="cinfo"><b>${nameOf(c)}</b> ${tierTag(o)}${o !== c ? `<small>いまは ${nameOf(o)}の 国</small>` : ''}
-        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small><small>${PERS[persOf(c)].icon} ${PERS[persOf(c)].name}</small><small>${traitTags(c, f)}</small></div>
+        <small>てき ${fmt(armyCount(f.army))}にん <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small>${myCount() >= 5 ? `<small>${PERS[persOf(c)].icon} ${PERS[persOf(c)].name}</small>` : ''}<small>${traitTags(c, f)}</small></div>
         ${via ? `<button class="btn main" id="atk">⚔️ せめる</button>` : `<button class="btn" id="cx">まだ とおい</button>`}`;
       if (via) $('#atk').onclick = () => { SE.play('ok'); shopScreen(c); };
     }
@@ -143,14 +142,14 @@ function shopScreen(target) {
   const g = G(), hi = target ? attackable() : null, via = target ? hi.get(target) : null;
   const f = target ? foeOf(target) : null;
   const draw = () => {
-    const od = f ? oddsOf(f.V, f.tier) : null, hand = cardsNow(), pers = target && persOf(target), wx = target && wxOf(target), ng = t => wx && (WXFX[wx.k].no || []).includes(t);
+    const od = f ? oddsOf(f.V, f.tier) : null, hand = cardsNow(), pers = target && myCount() >= 5 && persOf(target), wx = target && wxOf(target), ng = t => wx && (WXFX[wx.k].no || []).includes(t);
     show(`<div class="phead"><button id="back" class="btn sm" data-noconfirm>← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
       <div class="shop ${target ? 'two' : ''}">
       ${target ? `<div class="vs">
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${spotsOf(target).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p><p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${(myCount() < 2 ? [] : spotsOf(target)).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p>${pers ? `<p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>` : ''}${f.tier >= 2 && ownerOf(target) === target ? '<p class="bossl">🏰🏰 首都が 2つ ある 大国戦!</p>' : ''}${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}
@@ -184,8 +183,21 @@ function unitRow(t) {
   const ck = cd ? `<div class="cks"><button class="btn sm ck" data-t="${t}" data-d="-1" data-noconfirm ${n ? '' : 'disabled'}>－</button><b>🎴${n}</b><button class="btn sm ck" data-t="${t}" data-d="1" data-noconfirm ${n < (g.army[t] || 0) ? '' : 'disabled'}>＋</button></div>` : `<button class="btn sm buy" data-t="${t}" data-n="10" ${g.coins < u.cost * 10 ? 'disabled' : ''}>+10<small>🪙${u.cost * 10}</small></button>`;
   return `<div class="urow">${pic}${info}<div class="ubtn">${ck}<button class="btn sm buy" data-t="${t}" data-n="1" ${g.coins < u.cost ? 'disabled' : ''}>買う<small>🪙${u.cost}</small></button><button class="btn sm up" data-t="${t}" ${lv >= 10 || g.coins < uc ? 'disabled' : ''}>⬆️強化<small>${lv >= 10 ? 'MAX' : '🪙' + fmt(uc)}</small></button></div></div>`;
 }
-function fight(target, f, sea) {
-  const g = G();
+// はじめて 出会った ものを、1回の バトルに 1つだけ みじかく 教える
+function lessonFor(st) {
+  if (!S.seen) S.seen = {}; if (window.__noLesson) return null; // 検査の 時だけ
+  const L = [], sp = st.noSpot ? [] : spotsOf(st.c).map(s => s[1]);
+  if (st.boss) L.push(['boss', '🏰 大国は 2だんがまえ', '首都を とっても、のこりの 兵が 2つ目の 首都へ うつるよ。2つとも とろう!']);
+  if (sp.includes('fac')) L.push(['fac', '🏭 工場の 街', 'とると 兵が はやく ふえるよ']);
+  if (sp.includes('air')) L.push(['air', '✈️ 空港の 街', 'とると どの 街へも とんで いけるよ。空港から なぞってみよう']);
+  if (sp.includes('fort')) L.push(['fort', '🛡️ とりでの 街', 'つながっている てきの 街を うちつづけるよ']);
+  if (st.wx) L.push(['wx-' + st.wx, `${WX[st.wx].icon} ${WX[st.wx].name}`, WX[st.wx].say + '。てきも 同じだよ']);
+  if (st.pers) L.push(['pers-' + st.pers, `${PERS[st.pers].icon} ${PERS[st.pers].name} てき`, PERS[st.pers].tip]);
+  return L.find(l => !S.seen[l[0]]) || null;
+}
+async function fight(target, f, sea) {
+  const g = G(), ls = lessonFor(warSetup(target, f, false));
+  if (ls) { S.seen[ls[0]] = 1; save(); await ask(`<b class="rh">${ls[1]}</b><p>${ls[2]}</p>`, 'わかった', ''); }
   battleScreen({ me: g.me, foe: ownerOf(target), setup: warSetup(target, f, false), cards: cardsNow(), army: g.army, en: f, terrain: f.terrain, myCol: g.color, done: res => {
     if (!res) { mapScreen('にげて きた', target); return; }
     res.sea = sea; res.sp = !!res.sp && res.win;
