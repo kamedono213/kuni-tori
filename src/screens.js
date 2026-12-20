@@ -14,7 +14,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver2.0</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver2.1</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -81,6 +81,7 @@ let lastFocus = null;
 function mapScreen(note, focusC) {
   const g = fixG(G());
   if (myCount() >= CT.length) return clearScreen();
+  if (!g.wx) { rollWeather(); save(); }
   const hi = attackable();
   show(`<div class="mapbox" id="mb"></div>
     <div class="hud top"><button id="quit" class="btn sm">🏠</button>
@@ -121,6 +122,7 @@ function mapScreen(note, focusC) {
 function traitTags(c, f) {
   const a = [];
   if (f && f.need > 1) a.push(`🏰 首都まで あと ${f.need - f.siege}回`);
+  const w = wxOf(c); if (w) a.push(`${WX[w.k].icon} ${wxName(w)}(あと${w.t}ターン)`);
   if (TERRAIN[c]) a.push(TERR_NAME[TERRAIN[c]] + '(守りが つよい)');
   if (OIL.has(c)) a.push('🛢️ 石油(コイン 多め)');
   return a.join(' ');
@@ -129,7 +131,7 @@ function listModal(hi, onPick) {
   const rows = [...hi.keys()].map(c => { const f = foeOf(c); return { c, f, od: oddsOf(f.V, f.tier), via: hi.get(c) }; }).sort((a, b) => a.f.V - b.f.V);
   const d = document.createElement('div'); d.className = 'modal';
   d.innerHTML = `<div class="mbox list"><div class="lhead"><b>せめられる国(よわい 順)</b><button class="btn sm" id="lx" data-noconfirm>とじる</button></div>
-    <div class="lscroll">${rows.map(r => `<button class="lrow" data-c="${r.c}" data-noconfirm>${flagImg(ownerOf(r.c), 'lfl')}<span class="ln">${nameOf(r.c)} ${tierTag(ownerOf(r.c))}</span>${r.via === 'sea' ? '🚢' : ''}<span class="odds" style="background:${r.od.c}">${r.od.t}</span></button>`).join('')}</div></div>`;
+    <div class="lscroll">${rows.map(r => `<button class="lrow" data-c="${r.c}" data-noconfirm>${flagImg(ownerOf(r.c), 'lfl')}<span class="ln">${nameOf(r.c)} ${tierTag(ownerOf(r.c))}</span>${r.via === 'sea' ? '🚢' : ''}${wxOf(r.c) ? WX[wxOf(r.c).k].icon : ''}<span class="odds" style="background:${r.od.c}">${r.od.t}</span></button>`).join('')}</div></div>`;
   document.body.appendChild(d);
   d.querySelector('#lx').onclick = () => d.remove();
   d.querySelectorAll('.lrow').forEach(b => b.onclick = () => { d.remove(); onPick(b.dataset.c); });
@@ -147,7 +149,7 @@ function shopScreen(target) {
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}<p class="tip">💡 ${tipOf(f)}</p>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}${wxOf(target) ? `<p class="tip wxt">${WX[wxOf(target).k].icon} ${esc(wxBattle(target, g.me).say)}</p>` : ''}<p class="tip">💡 ${tipOf(f)}</p>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}
@@ -185,7 +187,7 @@ function tipOf(f) {
 }
 function fight(target, f, sea) {
   const g = G();
-  battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: f.coast, terrain: f.terrain, myCol: g.color, title: f.need > 1 ? `${BY[target].n}の 首都へ(${f.siege + 1}/${f.need})` : `${BY[target].n}へ しんげき!`, done: res => {
+  battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: f.coast, terrain: f.terrain, myCol: g.color, wx: wxBattle(target, g.me, ownerOf(target)), title: f.need > 1 ? `${BY[target].n}の 首都へ(${f.siege + 1}/${f.need})` : `${BY[target].n}へ しんげき!`, done: res => {
     if (!res) { mapScreen('にげて きた', target); return; }
     res.sea = sea; res.sp = !!res.sp && res.win;
     const out = applyResult(target, f, res, false);
@@ -204,6 +206,7 @@ function resultModal(out, target, f, defend) {
     out.join.length ? `<p>🤝 ${out.join.map(c => BY[c].n).join('・')}が「なかまに なりたい!」と 言ってきた!</p>` : '',
     out.cont.map(r => `<p>🏆 ${REG[r]}を ぜんぶ とった! ボーナス 🪙500・戦闘機2・エリート兵10</p>`).join(''),
     out.coins ? `<p>🪙 コイン +${fmt(out.coins)}</p>` : '',
+    out.gwx ? `<p class="achp">${out.gwx.icon} ${out.gwx.say}</p>` : '',
     out.income ? `<p>💰 今ターンの 収入 +${fmt(out.income)}</p>` : '',
     (out.unl || []).map(t => `<p class="achp">🔓 ${UNITS[t].name}が やとえるように なった!(ぐんびで 買えるよ)</p>`).join(''),
     (out.ach || []).map(a => `<p class="achp">🏅 じっせき「${a.name}」 ごほうび ${rewText(a)}</p>`).join(''),
@@ -246,7 +249,7 @@ function invasion(inv, last) {
   const g = G(), f = foeOf(inv.target, inv.attacker);
   SE.play('ng');
   ask(`<b class="rh">⚠️ ${BY[inv.attacker].n}が せめてきた!</b><p>${flagImg(inv.attacker, 'ifl')} ねらわれたのは ${BY[inv.target].n}</p><p class="kn">てき ${fmt(armyCount(f.army))}にん</p>`, '🛡️ まもる', '').then(() => {
-    battleScreen({ me: g.me, foe: inv.attacker, my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: !!BY[inv.target].coast, terrain: f.terrain, myCol: g.color, title: `${BY[inv.target].n}を まもれ!`, done: res => {
+    battleScreen({ me: g.me, foe: inv.attacker, my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: !!BY[inv.target].coast, terrain: f.terrain, wx: wxBattle(inv.target, g.me, inv.attacker), myCol: g.color, title: `${BY[inv.target].n}を まもれ!`, done: res => {
       const r = res || { win: false, deadL: {}, deadR: {} };
       const out = applyResult(inv.target, f, r, true);
       resultModal(out, inv.target, f, true);

@@ -115,8 +115,7 @@ function battleScreen(opt) {
       <div class="bmid"><b class="btitle">${esc(opt.title)}</b><div class="enb"><i id="enI"></i><span id="enT"></span></div></div>
       <div class="bside r"><div class="hpb r"><i id="hpR"></i></div>${flagImg(opt.foe, 'bfl')}</div>
       <button class="btn sm" id="spd">⏩×${battleSpeed}</button><button class="btn sm ${battleAuto ? 'on' : ''}" id="auto">🤖</button></div>
-    ${opt.wx ? `<div class="wxb">${esc(opt.wx.icon + ' ' + opt.wx.say)}</div>` : ''}
-    <div class="bstage" id="stage"></div>
+    <div class="bstage" id="stage">${opt.wx ? `<div class="wxb">${esc(opt.wx.icon + ' ' + opt.wx.say)}</div>` : ''}</div>
     <div class="bfoot">${slots.map(t => `<button class="ub" data-t="${t}" data-noconfirm><img src="${unitPic(t, opt.myCol)}" alt=""><b>⚡${fmt(B.ecost(0, t))}</b><small>×<span>${fmt(B.SD[0].stock[t])}</span></small><i class="cdv"></i></button>`).join('')}
       <button class="ub sp" id="spAir" data-noconfirm><span class="spi">✈️</span><b>くうしゅう</b></button><button class="ub sp" id="spHelp" data-noconfirm><span class="spi">📣</span><b>えんぐん</b></button></div>`, 'is-battle');
   const st = makeStage($('#stage'), 800, 400), ctx = st.ctx;
@@ -165,7 +164,7 @@ function battleScreen(opt) {
     if (B.coast) { ctx.fillStyle = '#4aa3df'; ctx.fillRect(0, 345, 800, 55); ctx.fillStyle = '#ffffff55'; for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.ellipse((i * 73 + T * 20) % 820 - 10, 360 + (i % 3) * 13, 14, 2, 0, 0, 7); ctx.fill(); } ctx.fillStyle = '#f2e3a6'; ctx.fillRect(0, 340, 800, 6); }
     fort(LANE.X0 - 10, 0, myCol, S0.base / S0.baseMax, S0.hitT > 0);
     fort(LANE.X1 + 10, 1, ENEMY_COL, S1.base / S1.baseMax, S1.hitT > 0);
-    if (opt.wx && opt.wx.fx) opt.wx.fx(ctx, T, 'back');
+    if (opt.wx) drawWx(ctx, T, opt.wx.k, 'back');
     const list = B.sp.slice().sort((a, b) => (UNITS[a.t].cls === 'air' ? 1000 : a.y) - (UNITS[b.t].cls === 'air' ? 1000 : b.y));
     for (const a of list) { if (!a.alive && a.dieT > 1.6) continue; drawUnit(ctx, a, T, a.s ? ENEMY_COL : myCol); }
     for (const sh of B.shots) {
@@ -173,11 +172,26 @@ function battleScreen(opt) {
       ctx.fillStyle = sh.art ? '#333' : '#ffcf3a'; ctx.beginPath(); ctx.arc(x, y, sh.art ? 4.5 : 2.5, 0, 7); ctx.fill();
     }
     for (const b of B.booms) { const r = (b.big ? 34 : 12) * (0.4 + b.t * 1.4); ctx.fillStyle = `rgba(255,${150 + b.t * 150 | 0},60,${1 - b.t / 0.6})`; ctx.beginPath(); ctx.arc(b.x, b.y - 6, r, 0, 7); ctx.fill(); }
-    if (opt.wx && opt.wx.fx) opt.wx.fx(ctx, T, 'front');
+    if (opt.wx) drawWx(ctx, T, opt.wx.k, 'front');
     const big = (tx, y, size) => { ctx.font = `900 ${size}px "M PLUS Rounded 1c",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(tx, 400, y); ctx.fillStyle = '#fff'; ctx.fillText(tx, 400, y); ctx.textBaseline = 'alphabetic'; };
     if (B.air) { B.air.t += 1 / 60; if (B.air.t < 1.5) for (let i = 0; i < 3; i++) drawSpr(ctx, 'jet', colKey(myCol), -80 + B.air.t * 700 + i * 50, 60 + i * 25, 1, 1, 0, 1, true); }
     if (B.help) { B.help.t += 1 / 60; if (B.help.t < 2) big('⚡ まんたん!', 120, 30); }
     if (B.t < 2.5 && !B.end) big(B.t < 1.2 ? 'ユニットを 出そう!' : 'てきの 陣地を こわせ!', 120, 30);
     if (B.end) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 150, 800, 100); ctx.font = '900 56px "M PLUS Rounded 1c",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; const tx = B.end.win ? 'かった!' : 'まけた…'; ctx.strokeText(tx, 400, 200); ctx.fillStyle = B.end.win ? '#ffd84a' : '#cfd8ff'; ctx.fillText(tx, 400, 200); ctx.textBaseline = 'alphabetic'; }
   }
+}
+// 天気の 見た目(雪・雨・砂・きり・台風の 風)
+function drawWx(ctx, T, k, layer) {
+  const P = (n, f) => { for (let i = 0; i < n; i++) f(i, (i * 137.5) % 800, (i * 89.3) % 400); };
+  if (layer === 'back') {
+    if (k === 'fog') { ctx.fillStyle = 'rgba(235,240,245,.35)'; ctx.fillRect(0, 0, 800, 400); }
+    if (k === 'sand') { ctx.fillStyle = 'rgba(214,170,90,.35)'; ctx.fillRect(0, 0, 800, 400); }
+    if (k === 'rain' || k === 'squall' || k === 'storm') { ctx.fillStyle = 'rgba(40,60,90,.25)'; ctx.fillRect(0, 0, 800, 400); }
+    if (k === 'heat') { ctx.fillStyle = 'rgba(255,120,40,.18)'; ctx.fillRect(0, 0, 800, 400); ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.arc(700, 50, 30, 0, 7); ctx.fill(); }
+    return;
+  }
+  if (k === 'snow') { ctx.fillStyle = '#fff'; P(90, (i, x, y) => { const yy = (y + T * (40 + i % 5 * 8)) % 400, xx = (x + Math.sin(T + i) * 20 + T * 30) % 800; ctx.beginPath(); ctx.arc(xx, yy, 2 + i % 3, 0, 7); ctx.fill(); }); }
+  if (k === 'rain' || k === 'squall' || k === 'storm') { ctx.strokeStyle = 'rgba(200,220,255,.7)'; ctx.lineWidth = 1.5; const wind = k === 'storm' ? 40 : 8; P(110, (i, x, y) => { const yy = (y + T * 420) % 400, xx = (x - T * wind * 6 + 1600) % 800; ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx - wind * 0.4, yy + 14); ctx.stroke(); }); if (k === 'squall' && Math.sin(T * 1.7) > 0.985) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(0, 0, 800, 400); } }
+  if (k === 'sand') { ctx.fillStyle = 'rgba(190,140,70,.55)'; P(80, (i, x, y) => { const xx = (x - T * (160 + i % 4 * 40) + 1600) % 800; ctx.fillRect(xx, y, 6 + i % 5, 2); }); }
+  if (k === 'fog') { ctx.fillStyle = 'rgba(240,244,248,.28)'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse((i * 260 + T * 15) % 1000 - 100, 230 + i * 30, 220, 45, 0, 0, 7); ctx.fill(); } }
 }

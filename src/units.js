@@ -110,8 +110,9 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
   const cdOf = t => 0.8 + UNITS[t].cost / 50;
   const ecost = (S, t) => UNITS[t].cost * Math.min(S.g, Math.max(1, S.stock[t]));
   B.cdOf = cdOf;
+  B.canUse = (s, t) => SD[s].stock[t] > 0 && !(SD[s].noAir && UNITS[t].cls === 'air') && !(SEA_U.has(t) && !B.coast);
   B.ecost = (s, t) => ecost(SD[s], t);
-  B.canDeploy = (s, t) => { const S = SD[s]; return !B.end && S.stock[t] > 0 && ok(t) && S.en >= ecost(S, t) && !(S.cdl[t] > 0) && sp.filter(a => a.alive && a.s === s).length < MAXON; };
+  B.canDeploy = (s, t) => { const S = SD[s]; return !B.end && S.stock[t] > 0 && ok(t) && !(S.noAir && UNITS[t].cls === 'air') && !(SEA_U.has(t) && !B.coast) && S.en >= ecost(S, t) && !(S.cdl[t] > 0) && sp.filter(a => a.alive && a.s === s).length < MAXON; };
   const spawn = (s, t, k, x, bonus) => {
     const S = SD[s], u = UNITS[t], m = lvMult(S.src.lv[t]), hm = s ? S.src.defMul || 1 : 1;
     const y = u.cls === 'air' ? 95 + rnd() * 70 : u.cls === 'sea' ? 352 + rnd() * 26 : 225 + rnd() * 105;
@@ -129,7 +130,7 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
   // てき(と「おまかせ」)の えらびかた: あいての まえに いる ユニットに つよい ものを えらぶ。なければ 強さの わりあいで
   B.ai = s => {
     const S = SD[s], foeFront = sp.filter(a => a.alive && a.s !== s).sort((a, b) => s ? a.x - b.x : b.x - a.x)[0];
-    let cands = S.types.filter(t => S.stock[t] > 0 && !(S.cdl[t] > 0));
+    let cands = S.types.filter(t => S.stock[t] > 0 && !(S.cdl[t] > 0) && !(S.noAir && UNITS[t].cls === 'air') && !(SEA_U.has(t) && !B.coast));
     if (!cands.length) return;
     if (foeFront && rnd() < 0.6) { const c = cands.filter(t => ((UNITS[t].vs || {})[UNITS[foeFront.t].cls] || 0) >= 2); if (c.length) cands = c; }
     let tot = 0; const w = cands.map(t => { const v = S.stock[t] * UNITS[t].cost; tot += v; return v; });
@@ -192,7 +193,7 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
         if (dBase > u.range) a.x += dir * u.spd * mv;
         continue;
       }
-      if (tgtD > u.range) { a.x += dir * u.spd * mv; continue; }
+      if (tgtD > u.range * (u.splash || u.range > 200 ? S.rng || 1 : 1)) { a.x += dir * u.spd * mv; continue; }
       // ドカン系(ミサイル・ころがり ばくだん): ぶつかって ばくはつ
       if (u.boom) { a.alive = false; a.gone = true; if (!a.bonus) S.dead[a.t] += a.k; if (tgtBase) hitBase(a.s, a.dmg * ((u.vs || {}).base || 1)); blast(a, tgtBase ? a.x + dir * 20 : best.x, tgtBase ? 300 : best.y, u.boom); continue; }
       if (!u.dmg) continue;
@@ -227,7 +228,7 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
     if (SD[1].base <= 0) B.end = { win: true };
     else if (SD[0].base <= 0) B.end = { win: false };
     else {
-      const out = s => !sp.some(a => a.alive && a.s === s && UNITS[a.t].dmg) && !SD[s].types.some(t => SD[s].stock[t] > 0);
+      const out = s => !sp.some(a => a.alive && a.s === s && UNITS[a.t].dmg) && !SD[s].types.some(t => B.canUse(s, t));
       if (out(0) && out(1)) B.end = { win: B.score(0) >= B.score(1), time: true };
       else if (B.t >= TMAX) B.end = { win: B.score(0) > B.score(1), time: true };
     }

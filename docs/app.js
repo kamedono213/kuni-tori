@@ -272,7 +272,7 @@ function attackable() {
   for (const c of CT) {
     if (!mine(c.c)) continue;
     for (const n of c.nb) { const t = CT[n]; if (!mine(t.c)) out.set(t.c, 'land'); }
-    if (!G().storm) for (const n of c.sea) { const t = CT[n]; if (!mine(t.c) && !out.has(t.c)) out.set(t.c, 'sea'); }
+    if (!G().storm && !(typeof wxBlock === 'function' && wxBlock(c.c))) for (const n of c.sea) { const t = CT[n]; if (typeof wxBlock === 'function' && wxBlock(t.c)) continue; if (!mine(t.c) && !out.has(t.c)) out.set(t.c, 'sea'); }
   }
   return out;
 }
@@ -389,8 +389,9 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
   const cdOf = t => 0.8 + UNITS[t].cost / 50;
   const ecost = (S, t) => UNITS[t].cost * Math.min(S.g, Math.max(1, S.stock[t]));
   B.cdOf = cdOf;
+  B.canUse = (s, t) => SD[s].stock[t] > 0 && !(SD[s].noAir && UNITS[t].cls === 'air') && !(SEA_U.has(t) && !B.coast);
   B.ecost = (s, t) => ecost(SD[s], t);
-  B.canDeploy = (s, t) => { const S = SD[s]; return !B.end && S.stock[t] > 0 && ok(t) && S.en >= ecost(S, t) && !(S.cdl[t] > 0) && sp.filter(a => a.alive && a.s === s).length < MAXON; };
+  B.canDeploy = (s, t) => { const S = SD[s]; return !B.end && S.stock[t] > 0 && ok(t) && !(S.noAir && UNITS[t].cls === 'air') && !(SEA_U.has(t) && !B.coast) && S.en >= ecost(S, t) && !(S.cdl[t] > 0) && sp.filter(a => a.alive && a.s === s).length < MAXON; };
   const spawn = (s, t, k, x, bonus) => {
     const S = SD[s], u = UNITS[t], m = lvMult(S.src.lv[t]), hm = s ? S.src.defMul || 1 : 1;
     const y = u.cls === 'air' ? 95 + rnd() * 70 : u.cls === 'sea' ? 352 + rnd() * 26 : 225 + rnd() * 105;
@@ -408,7 +409,7 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
   // てき(と「おまかせ」)の えらびかた: あいての まえに いる ユニットに つよい ものを えらぶ。なければ 強さの わりあいで
   B.ai = s => {
     const S = SD[s], foeFront = sp.filter(a => a.alive && a.s !== s).sort((a, b) => s ? a.x - b.x : b.x - a.x)[0];
-    let cands = S.types.filter(t => S.stock[t] > 0 && !(S.cdl[t] > 0));
+    let cands = S.types.filter(t => S.stock[t] > 0 && !(S.cdl[t] > 0) && !(S.noAir && UNITS[t].cls === 'air') && !(SEA_U.has(t) && !B.coast));
     if (!cands.length) return;
     if (foeFront && rnd() < 0.6) { const c = cands.filter(t => ((UNITS[t].vs || {})[UNITS[foeFront.t].cls] || 0) >= 2); if (c.length) cands = c; }
     let tot = 0; const w = cands.map(t => { const v = S.stock[t] * UNITS[t].cost; tot += v; return v; });
@@ -471,7 +472,7 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
         if (dBase > u.range) a.x += dir * u.spd * mv;
         continue;
       }
-      if (tgtD > u.range) { a.x += dir * u.spd * mv; continue; }
+      if (tgtD > u.range * (u.splash || u.range > 200 ? S.rng || 1 : 1)) { a.x += dir * u.spd * mv; continue; }
       // ドカン系(ミサイル・ころがり ばくだん): ぶつかって ばくはつ
       if (u.boom) { a.alive = false; a.gone = true; if (!a.bonus) S.dead[a.t] += a.k; if (tgtBase) hitBase(a.s, a.dmg * ((u.vs || {}).base || 1)); blast(a, tgtBase ? a.x + dir * 20 : best.x, tgtBase ? 300 : best.y, u.boom); continue; }
       if (!u.dmg) continue;
@@ -506,7 +507,7 @@ function makeBattle(left, right, rnd = Math.random, opt = {}) {
     if (SD[1].base <= 0) B.end = { win: true };
     else if (SD[0].base <= 0) B.end = { win: false };
     else {
-      const out = s => !sp.some(a => a.alive && a.s === s && UNITS[a.t].dmg) && !SD[s].types.some(t => SD[s].stock[t] > 0);
+      const out = s => !sp.some(a => a.alive && a.s === s && UNITS[a.t].dmg) && !SD[s].types.some(t => B.canUse(s, t));
       if (out(0) && out(1)) B.end = { win: B.score(0) >= B.score(1), time: true };
       else if (B.t >= TMAX) B.end = { win: B.score(0) > B.score(1), time: true };
     }
@@ -615,6 +616,7 @@ function applyResult(c, foe, res, defend) {
   }
   if (defend && res.win) g.st.def = (g.st.def || 0) + 1;
   out.income = income(); g.coins += out.income;
+  out.gwx = rollWeather();
   out.ach = checkAch();
   out.unl = lock0.filter(t => unlocked(t));
   if (armyCount(g.army) < 3) { g.army.inf += 3; out.help = 3; } // 兵が いなくなったら 3人 かけつける
@@ -695,6 +697,89 @@ function checkAch() {
   return got;
 }
 const rewText = a => `🪙${a.coins}` + Object.entries(a.units).map(([t, n]) => `・${UNITS[t].name}${n}`).join('');
+
+// ---------- 天気(本当の 気候と 今の 月で きまる)
+// 気候は ケッペンの 気候区分(Köppen–Geiger。Beck ほか 2018 の 地図・Wikipedia「ケッペンの気候区分」)を 目安に、国ごとに 手で わけた。
+// 季節は 本当の 今の 月。南半球(オーストラリア・南米の 南 など)は 月を 逆に して ある。
+// m = その天気が おきる 月。eff = バトルへの えいきょう(both=両方 / home=その国の 兵は へいき)
+const WX = {
+  snow: { icon: '❄️', name: 'ふぶき', say: 'ふぶき: みんな 足が おそい(さむい国は へいき)' },
+  sand: { icon: '🌪️', name: 'すなあらし', say: 'すなあらし: とおくまで うてない(さばくの国は へいき)' },
+  rain: { icon: '🌧️', name: 'おおあめ(モンスーン)', say: 'おおあめ: 車が ぬかるみで おそい' },
+  storm: { icon: '🌀', name: '台風', say: '台風: 船が 出せない' },
+  heat: { icon: '🥵', name: 'もうしょ', say: 'もうしょ: ⚡が たまるのが おそい' },
+  fog: { icon: '🌫️', name: 'きり', say: 'きり: 狙撃兵と 大砲が よわい' },
+  squall: { icon: '⛈️', name: 'スコール', say: 'スコール: ヘリや ひこうきが 出せない' },
+};
+const CLIM = [
+  // [天気, 国, 月]
+  ['snow', 'ru ca fi se no is mn kz kg ee lv lt by us', [12, 1, 2, 3]],           // 北の 寒い 国の 冬
+  ['snow', 'ar cl nz', [6, 7, 8]],                                                  // 南半球の 冬(パタゴニア・ニュージーランドの 山)
+  ['sand', 'eg ly dz tn sa ae qa om ye iq kw bh jo sy ir', [3, 4, 5, 6, 7]],         // サハラ北・アラビアの 春〜夏(ハムシン・シャマール)
+  ['sand', 'eh mr ml ne td sd bf', [11, 12, 1, 2, 3]],                               // サヘルの 冬(ハルマッタン)
+  ['rain', 'in bd np bt pk mm th la kh vn lk', [6, 7, 8, 9]],                        // 南アジア・東南アジアの 夏の モンスーン
+  ['rain', 'ng gh bj tg ci', [6, 7, 8, 9]],                                          // 西アフリカの モンスーン
+  ['storm', 'jp kr kp tw ph cn vn', [7, 8, 9, 10], '台風'],                          // 東アジアの 台風
+  ['storm', 'cu ht do jm bs mx us bz hn ni', [8, 9, 10], 'ハリケーン'],              // カリブ海・北米の ハリケーン
+  ['storm', 'au mg mz', [1, 2, 3], 'サイクロン'],                                     // 南半球の サイクロン(夏)
+  ['heat', 'es pt it gr tr fr', [7, 8]],                                              // 南ヨーロッパの 夏
+  ['heat', 'in pk', [4, 5]],                                                          // インドの モンスーン前
+  ['heat', 'au', [12, 1, 2]],                                                         // オーストラリアの 夏
+  ['fog', 'gb ie nl be dk', [10, 11, 12, 1, 2]],                                      // イギリスなどの 秋冬の きり
+  ['fog', 'pe cl', [6, 7, 8, 9]],                                                     // ペルー・チリの 海岸の きり(冬)
+  ['squall', 'br co ve gy sr ec cd cg cm ga gq cf my id bn pg sg', null],             // 熱帯雨林(1年中)
+];
+const GWX = {
+  nino: { icon: '🌊', name: 'エルニーニョ', say: 'エルニーニョが おきた!ペルーは 大雨、オーストラリアと インドネシアは もうしょ', set: { pe: 'squall', ec: 'squall', au: 'heat', id: 'heat', ph: 'heat' } },
+  cold: { icon: '🥶', name: 'かんぱ', say: '寒波(かんぱ)が きた!北の 国は みんな ふぶき', m: [12, 1, 2], north: true },
+};
+const NORTH = new Set('ru ca us cn jp kr kp mn kz kg tj uz tm af ir tr ge am az ua by pl de fr gb ie es pt it at ch cz sk hu ro bg rs hr si ba me mk al gr md lt lv ee fi se no dk nl be lu is'.split(' '));
+const COLD_HOME = new Set('ru ca fi se no is mn kz kg ee lv lt by'.split(' '));
+const DESERT_HOME = new Set('eg ly dz tn sa ae qa om ye iq kw bh jo sy ir eh mr ml ne td sd bf'.split(' '));
+const nowMonth = () => (typeof NOW_MONTH !== 'undefined' ? NOW_MONTH : new Date().getMonth() + 1);
+// 1ターンごとに 天気を うごかす(つづく ターン数が へり、新しく おきる)。大きな 気候の 変化が おきたら その 情報を かえす
+function rollWeather(rnd = Math.random) {
+  const g = G(); if (!g) return null;
+  g.wx = g.wx || {}; let news = null;
+  for (const c in g.wx) { g.wx[c].t--; if (g.wx[c].t <= 0) delete g.wx[c]; }
+  if (g.gwx) { g.gwx.t--; if (g.gwx.t <= 0) g.gwx = null; }
+  const m = nowMonth();
+  for (const [k, list, ms, nm] of CLIM) {
+    if (ms && !ms.includes(m)) continue;
+    for (const c of list.split(' ')) if (BY[c] && !g.wx[c] && rnd() < 0.12) g.wx[c] = { k, t: 2 + Math.floor(rnd() * 2), nm: nm || null };
+  }
+  if (!g.gwx && g.battles >= 4 && rnd() < 0.05) {
+    const k = rnd() < 0.5 ? 'nino' : 'cold';
+    if (k === 'nino' || GWX.cold.m.includes(m)) {
+      g.gwx = { k, t: 3 };
+      if (k === 'nino') for (const c in GWX.nino.set) g.wx[c] = { k: GWX.nino.set[c], t: 3, g: 'nino' };
+      else for (const c of NORTH) if (BY[c]) g.wx[c] = { k: 'snow', t: 2, g: 'cold' };
+      news = GWX[k];
+    }
+  }
+  return news;
+}
+const wxOf = c => { const g = G(); return g && g.wx && g.wx[c] || null; };
+const wxName = w => w.nm || WX[w.k].name;
+const wxBlock = c => { const w = wxOf(c); return !!w && w.k === 'storm'; };
+// バトルの 天気(せめる国の 天気)。home = 自分の はじめの 国
+function wxBattle(c, home, rhome = c) {
+  const w = wxOf(c); if (!w) return null;
+  const d = WX[w.k], k = w.k;
+  return {
+    k, icon: d.icon, say: w.nm ? d.say.replace('台風', w.nm) : d.say,
+    apply(B) {
+      const [L, R] = B.SD;
+      if (k === 'snow') { if (!COLD_HOME.has(home)) L.slow = 0.6; if (!COLD_HOME.has(rhome)) R.slow = 0.6; }
+      if (k === 'sand') { if (!DESERT_HOME.has(home)) L.rng = 0.55; if (!DESERT_HOME.has(rhome)) R.rng = 0.55; }
+      if (k === 'rain') L.vslow = R.vslow = 0.5;
+      if (k === 'storm') B.coast = false;
+      if (k === 'heat') L.wx = R.wx = 0.75;
+      if (k === 'fog') L.fog = R.fog = true;
+      if (k === 'squall') L.noAir = R.noAir = true;
+    },
+  };
+}
 
 // ---------- 兵・戦車の 絵(自作。キャンバスに 図形で 描く)と バトルの 画面
 // 音: 撃つ音・ばくはつの 音(Web Audio のノイズ)。「音なし」の 設定は SE と 同じ
@@ -813,8 +898,7 @@ function battleScreen(opt) {
       <div class="bmid"><b class="btitle">${esc(opt.title)}</b><div class="enb"><i id="enI"></i><span id="enT"></span></div></div>
       <div class="bside r"><div class="hpb r"><i id="hpR"></i></div>${flagImg(opt.foe, 'bfl')}</div>
       <button class="btn sm" id="spd">⏩×${battleSpeed}</button><button class="btn sm ${battleAuto ? 'on' : ''}" id="auto">🤖</button></div>
-    ${opt.wx ? `<div class="wxb">${esc(opt.wx.icon + ' ' + opt.wx.say)}</div>` : ''}
-    <div class="bstage" id="stage"></div>
+    <div class="bstage" id="stage">${opt.wx ? `<div class="wxb">${esc(opt.wx.icon + ' ' + opt.wx.say)}</div>` : ''}</div>
     <div class="bfoot">${slots.map(t => `<button class="ub" data-t="${t}" data-noconfirm><img src="${unitPic(t, opt.myCol)}" alt=""><b>⚡${fmt(B.ecost(0, t))}</b><small>×<span>${fmt(B.SD[0].stock[t])}</span></small><i class="cdv"></i></button>`).join('')}
       <button class="ub sp" id="spAir" data-noconfirm><span class="spi">✈️</span><b>くうしゅう</b></button><button class="ub sp" id="spHelp" data-noconfirm><span class="spi">📣</span><b>えんぐん</b></button></div>`, 'is-battle');
   const st = makeStage($('#stage'), 800, 400), ctx = st.ctx;
@@ -863,7 +947,7 @@ function battleScreen(opt) {
     if (B.coast) { ctx.fillStyle = '#4aa3df'; ctx.fillRect(0, 345, 800, 55); ctx.fillStyle = '#ffffff55'; for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.ellipse((i * 73 + T * 20) % 820 - 10, 360 + (i % 3) * 13, 14, 2, 0, 0, 7); ctx.fill(); } ctx.fillStyle = '#f2e3a6'; ctx.fillRect(0, 340, 800, 6); }
     fort(LANE.X0 - 10, 0, myCol, S0.base / S0.baseMax, S0.hitT > 0);
     fort(LANE.X1 + 10, 1, ENEMY_COL, S1.base / S1.baseMax, S1.hitT > 0);
-    if (opt.wx && opt.wx.fx) opt.wx.fx(ctx, T, 'back');
+    if (opt.wx) drawWx(ctx, T, opt.wx.k, 'back');
     const list = B.sp.slice().sort((a, b) => (UNITS[a.t].cls === 'air' ? 1000 : a.y) - (UNITS[b.t].cls === 'air' ? 1000 : b.y));
     for (const a of list) { if (!a.alive && a.dieT > 1.6) continue; drawUnit(ctx, a, T, a.s ? ENEMY_COL : myCol); }
     for (const sh of B.shots) {
@@ -871,13 +955,28 @@ function battleScreen(opt) {
       ctx.fillStyle = sh.art ? '#333' : '#ffcf3a'; ctx.beginPath(); ctx.arc(x, y, sh.art ? 4.5 : 2.5, 0, 7); ctx.fill();
     }
     for (const b of B.booms) { const r = (b.big ? 34 : 12) * (0.4 + b.t * 1.4); ctx.fillStyle = `rgba(255,${150 + b.t * 150 | 0},60,${1 - b.t / 0.6})`; ctx.beginPath(); ctx.arc(b.x, b.y - 6, r, 0, 7); ctx.fill(); }
-    if (opt.wx && opt.wx.fx) opt.wx.fx(ctx, T, 'front');
+    if (opt.wx) drawWx(ctx, T, opt.wx.k, 'front');
     const big = (tx, y, size) => { ctx.font = `900 ${size}px "M PLUS Rounded 1c",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(tx, 400, y); ctx.fillStyle = '#fff'; ctx.fillText(tx, 400, y); ctx.textBaseline = 'alphabetic'; };
     if (B.air) { B.air.t += 1 / 60; if (B.air.t < 1.5) for (let i = 0; i < 3; i++) drawSpr(ctx, 'jet', colKey(myCol), -80 + B.air.t * 700 + i * 50, 60 + i * 25, 1, 1, 0, 1, true); }
     if (B.help) { B.help.t += 1 / 60; if (B.help.t < 2) big('⚡ まんたん!', 120, 30); }
     if (B.t < 2.5 && !B.end) big(B.t < 1.2 ? 'ユニットを 出そう!' : 'てきの 陣地を こわせ!', 120, 30);
     if (B.end) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 150, 800, 100); ctx.font = '900 56px "M PLUS Rounded 1c",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; const tx = B.end.win ? 'かった!' : 'まけた…'; ctx.strokeText(tx, 400, 200); ctx.fillStyle = B.end.win ? '#ffd84a' : '#cfd8ff'; ctx.fillText(tx, 400, 200); ctx.textBaseline = 'alphabetic'; }
   }
+}
+// 天気の 見た目(雪・雨・砂・きり・台風の 風)
+function drawWx(ctx, T, k, layer) {
+  const P = (n, f) => { for (let i = 0; i < n; i++) f(i, (i * 137.5) % 800, (i * 89.3) % 400); };
+  if (layer === 'back') {
+    if (k === 'fog') { ctx.fillStyle = 'rgba(235,240,245,.35)'; ctx.fillRect(0, 0, 800, 400); }
+    if (k === 'sand') { ctx.fillStyle = 'rgba(214,170,90,.35)'; ctx.fillRect(0, 0, 800, 400); }
+    if (k === 'rain' || k === 'squall' || k === 'storm') { ctx.fillStyle = 'rgba(40,60,90,.25)'; ctx.fillRect(0, 0, 800, 400); }
+    if (k === 'heat') { ctx.fillStyle = 'rgba(255,120,40,.18)'; ctx.fillRect(0, 0, 800, 400); ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.arc(700, 50, 30, 0, 7); ctx.fill(); }
+    return;
+  }
+  if (k === 'snow') { ctx.fillStyle = '#fff'; P(90, (i, x, y) => { const yy = (y + T * (40 + i % 5 * 8)) % 400, xx = (x + Math.sin(T + i) * 20 + T * 30) % 800; ctx.beginPath(); ctx.arc(xx, yy, 2 + i % 3, 0, 7); ctx.fill(); }); }
+  if (k === 'rain' || k === 'squall' || k === 'storm') { ctx.strokeStyle = 'rgba(200,220,255,.7)'; ctx.lineWidth = 1.5; const wind = k === 'storm' ? 40 : 8; P(110, (i, x, y) => { const yy = (y + T * 420) % 400, xx = (x - T * wind * 6 + 1600) % 800; ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx - wind * 0.4, yy + 14); ctx.stroke(); }); if (k === 'squall' && Math.sin(T * 1.7) > 0.985) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(0, 0, 800, 400); } }
+  if (k === 'sand') { ctx.fillStyle = 'rgba(190,140,70,.55)'; P(80, (i, x, y) => { const xx = (x - T * (160 + i % 4 * 40) + 1600) % 800; ctx.fillRect(xx, y, 6 + i % 5, 2); }); }
+  if (k === 'fog') { ctx.fillStyle = 'rgba(240,244,248,.28)'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse((i * 260 + T * 15) % 1000 - 100, 230 + i * 30, 220, 45, 0, 0, 7); ctx.fill(); } }
 }
 
 // ---------- 世界地図(キャンバス)。国の 形の 中に 国旗を 入れる。自分の 国は 1つの 大きな 国旗に なり、さかいめの 線が 消える
@@ -1015,6 +1114,8 @@ function makeMap(box, opt) {
       ctx.strokeStyle = isSel ? '#fff' : isMine ? COLORS[g.color].main : isHi ? `rgba(255,222,40,${0.4 + pulse * 0.6})` : '#333'; ctx.stroke();
     }
     // とった ばかりの 国: キラキラ
+    // 天気の マーク(ふぶき・台風 など)
+    const gw = G() && G().wx; if (gw && !fast) { ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (const c in gw) { const t = BY[c]; if (!t || !vis(t)) continue; const x = ox + t.x * s, y = oy + t.y * s - 14; ctx.fillStyle = '#ffffffcc'; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill(); ctx.fillText(WX[gw[c].k].icon, x, y + 1); } ctx.textBaseline = 'alphabetic'; }
     if (M.flash) { const f = M.flash, p = (T - f.t0); if (p > 2.2) M.flash = null; else { const t = BY[f.c], x = ox + t.x * s, y = oy + t.y * s; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28 + p * 2, d = 14 + p * 40; ctx.fillStyle = `rgba(255,230,80,${1 - p / 2.2})`; ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', x + Math.cos(a) * d, y + Math.sin(a) * d); } } }
   }
   const tick = t => { if (!alive) return; const T = t / 1000; if (moving > 0) moving--; if (dirty || M.hi.size || M.flash || moving || G()) { draw(T); dirty = false; } raf = requestAnimationFrame(tick); };
@@ -1067,7 +1168,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver2.0</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver2.1</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -1134,6 +1235,7 @@ let lastFocus = null;
 function mapScreen(note, focusC) {
   const g = fixG(G());
   if (myCount() >= CT.length) return clearScreen();
+  if (!g.wx) { rollWeather(); save(); }
   const hi = attackable();
   show(`<div class="mapbox" id="mb"></div>
     <div class="hud top"><button id="quit" class="btn sm">🏠</button>
@@ -1174,6 +1276,7 @@ function mapScreen(note, focusC) {
 function traitTags(c, f) {
   const a = [];
   if (f && f.need > 1) a.push(`🏰 首都まで あと ${f.need - f.siege}回`);
+  const w = wxOf(c); if (w) a.push(`${WX[w.k].icon} ${wxName(w)}(あと${w.t}ターン)`);
   if (TERRAIN[c]) a.push(TERR_NAME[TERRAIN[c]] + '(守りが つよい)');
   if (OIL.has(c)) a.push('🛢️ 石油(コイン 多め)');
   return a.join(' ');
@@ -1182,7 +1285,7 @@ function listModal(hi, onPick) {
   const rows = [...hi.keys()].map(c => { const f = foeOf(c); return { c, f, od: oddsOf(f.V, f.tier), via: hi.get(c) }; }).sort((a, b) => a.f.V - b.f.V);
   const d = document.createElement('div'); d.className = 'modal';
   d.innerHTML = `<div class="mbox list"><div class="lhead"><b>せめられる国(よわい 順)</b><button class="btn sm" id="lx" data-noconfirm>とじる</button></div>
-    <div class="lscroll">${rows.map(r => `<button class="lrow" data-c="${r.c}" data-noconfirm>${flagImg(ownerOf(r.c), 'lfl')}<span class="ln">${nameOf(r.c)} ${tierTag(ownerOf(r.c))}</span>${r.via === 'sea' ? '🚢' : ''}<span class="odds" style="background:${r.od.c}">${r.od.t}</span></button>`).join('')}</div></div>`;
+    <div class="lscroll">${rows.map(r => `<button class="lrow" data-c="${r.c}" data-noconfirm>${flagImg(ownerOf(r.c), 'lfl')}<span class="ln">${nameOf(r.c)} ${tierTag(ownerOf(r.c))}</span>${r.via === 'sea' ? '🚢' : ''}${wxOf(r.c) ? WX[wxOf(r.c).k].icon : ''}<span class="odds" style="background:${r.od.c}">${r.od.t}</span></button>`).join('')}</div></div>`;
   document.body.appendChild(d);
   d.querySelector('#lx').onclick = () => d.remove();
   d.querySelectorAll('.lrow').forEach(b => b.onclick = () => { d.remove(); onPick(b.dataset.c); });
@@ -1200,7 +1303,7 @@ function shopScreen(target) {
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
         <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}<p class="tip">💡 ${tipOf(f)}</p>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f) ? `<p class="kn">${traitTags(target, f)}</p>` : ''}${wxOf(target) ? `<p class="tip wxt">${WX[wxOf(target).k].icon} ${esc(wxBattle(target, g.me).say)}</p>` : ''}<p class="tip">💡 ${tipOf(f)}</p>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}
@@ -1238,7 +1341,7 @@ function tipOf(f) {
 }
 function fight(target, f, sea) {
   const g = G();
-  battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: f.coast, terrain: f.terrain, myCol: g.color, title: f.need > 1 ? `${BY[target].n}の 首都へ(${f.siege + 1}/${f.need})` : `${BY[target].n}へ しんげき!`, done: res => {
+  battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: f.coast, terrain: f.terrain, myCol: g.color, wx: wxBattle(target, g.me, ownerOf(target)), title: f.need > 1 ? `${BY[target].n}の 首都へ(${f.siege + 1}/${f.need})` : `${BY[target].n}へ しんげき!`, done: res => {
     if (!res) { mapScreen('にげて きた', target); return; }
     res.sea = sea; res.sp = !!res.sp && res.win;
     const out = applyResult(target, f, res, false);
@@ -1257,6 +1360,7 @@ function resultModal(out, target, f, defend) {
     out.join.length ? `<p>🤝 ${out.join.map(c => BY[c].n).join('・')}が「なかまに なりたい!」と 言ってきた!</p>` : '',
     out.cont.map(r => `<p>🏆 ${REG[r]}を ぜんぶ とった! ボーナス 🪙500・戦闘機2・エリート兵10</p>`).join(''),
     out.coins ? `<p>🪙 コイン +${fmt(out.coins)}</p>` : '',
+    out.gwx ? `<p class="achp">${out.gwx.icon} ${out.gwx.say}</p>` : '',
     out.income ? `<p>💰 今ターンの 収入 +${fmt(out.income)}</p>` : '',
     (out.unl || []).map(t => `<p class="achp">🔓 ${UNITS[t].name}が やとえるように なった!(ぐんびで 買えるよ)</p>`).join(''),
     (out.ach || []).map(a => `<p class="achp">🏅 じっせき「${a.name}」 ごほうび ${rewText(a)}</p>`).join(''),
@@ -1299,7 +1403,7 @@ function invasion(inv, last) {
   const g = G(), f = foeOf(inv.target, inv.attacker);
   SE.play('ng');
   ask(`<b class="rh">⚠️ ${BY[inv.attacker].n}が せめてきた!</b><p>${flagImg(inv.attacker, 'ifl')} ねらわれたのは ${BY[inv.target].n}</p><p class="kn">てき ${fmt(armyCount(f.army))}にん</p>`, '🛡️ まもる', '').then(() => {
-    battleScreen({ me: g.me, foe: inv.attacker, my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: !!BY[inv.target].coast, terrain: f.terrain, myCol: g.color, title: `${BY[inv.target].n}を まもれ!`, done: res => {
+    battleScreen({ me: g.me, foe: inv.attacker, my: { army: g.army, lv: g.lv, deck: g.deck }, en: f, coast: !!BY[inv.target].coast, terrain: f.terrain, wx: wxBattle(inv.target, g.me, inv.attacker), myCol: g.color, title: `${BY[inv.target].n}を まもれ!`, done: res => {
       const r = res || { win: false, deadL: {}, deadR: {} };
       const out = applyResult(inv.target, f, r, true);
       resultModal(out, inv.target, f, true);

@@ -133,6 +133,8 @@ function makeMap(box, opt) {
       ctx.strokeStyle = isSel ? '#fff' : isMine ? COLORS[g.color].main : isHi ? `rgba(255,222,40,${0.4 + pulse * 0.6})` : '#333'; ctx.stroke();
     }
     // とった ばかりの 国: キラキラ
+    // 天気の マーク(ふぶき・台風 など)
+    const gw = G() && G().wx; if (gw && !fast) { ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (const c in gw) { const t = BY[c]; if (!t || !vis(t)) continue; const x = ox + t.x * s, y = oy + t.y * s - 14; ctx.fillStyle = '#ffffffcc'; ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.fill(); ctx.fillText(WX[gw[c].k].icon, x, y + 1); } ctx.textBaseline = 'alphabetic'; }
     if (M.flash) { const f = M.flash, p = (T - f.t0); if (p > 2.2) M.flash = null; else { const t = BY[f.c], x = ox + t.x * s, y = oy + t.y * s; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28 + p * 2, d = 14 + p * 40; ctx.fillStyle = `rgba(255,230,80,${1 - p / 2.2})`; ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✦', x + Math.cos(a) * d, y + Math.sin(a) * d); } } }
   }
   const tick = t => { if (!alive) return; const T = t / 1000; if (moving > 0) moving--; if (dirty || M.hi.size || M.flash || moving || G()) { draw(T); dirty = false; } raf = requestAnimationFrame(tick); };

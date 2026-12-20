@@ -81,6 +81,7 @@ function applyResult(c, foe, res, defend) {
   }
   if (defend && res.win) g.st.def = (g.st.def || 0) + 1;
   out.income = income(); g.coins += out.income;
+  out.gwx = rollWeather();
   out.ach = checkAch();
   out.unl = lock0.filter(t => unlocked(t));
   if (armyCount(g.army) < 3) { g.army.inf += 3; out.help = 3; } // 兵が いなくなったら 3人 かけつける
@@ -161,3 +162,86 @@ function checkAch() {
   return got;
 }
 const rewText = a => `🪙${a.coins}` + Object.entries(a.units).map(([t, n]) => `・${UNITS[t].name}${n}`).join('');
+
+// ---------- 天気(本当の 気候と 今の 月で きまる)
+// 気候は ケッペンの 気候区分(Köppen–Geiger。Beck ほか 2018 の 地図・Wikipedia「ケッペンの気候区分」)を 目安に、国ごとに 手で わけた。
+// 季節は 本当の 今の 月。南半球(オーストラリア・南米の 南 など)は 月を 逆に して ある。
+// m = その天気が おきる 月。eff = バトルへの えいきょう(both=両方 / home=その国の 兵は へいき)
+const WX = {
+  snow: { icon: '❄️', name: 'ふぶき', say: 'ふぶき: みんな 足が おそい(さむい国は へいき)' },
+  sand: { icon: '🌪️', name: 'すなあらし', say: 'すなあらし: とおくまで うてない(さばくの国は へいき)' },
+  rain: { icon: '🌧️', name: 'おおあめ(モンスーン)', say: 'おおあめ: 車が ぬかるみで おそい' },
+  storm: { icon: '🌀', name: '台風', say: '台風: 船が 出せない' },
+  heat: { icon: '🥵', name: 'もうしょ', say: 'もうしょ: ⚡が たまるのが おそい' },
+  fog: { icon: '🌫️', name: 'きり', say: 'きり: 狙撃兵と 大砲が よわい' },
+  squall: { icon: '⛈️', name: 'スコール', say: 'スコール: ヘリや ひこうきが 出せない' },
+};
+const CLIM = [
+  // [天気, 国, 月]
+  ['snow', 'ru ca fi se no is mn kz kg ee lv lt by us', [12, 1, 2, 3]],           // 北の 寒い 国の 冬
+  ['snow', 'ar cl nz', [6, 7, 8]],                                                  // 南半球の 冬(パタゴニア・ニュージーランドの 山)
+  ['sand', 'eg ly dz tn sa ae qa om ye iq kw bh jo sy ir', [3, 4, 5, 6, 7]],         // サハラ北・アラビアの 春〜夏(ハムシン・シャマール)
+  ['sand', 'eh mr ml ne td sd bf', [11, 12, 1, 2, 3]],                               // サヘルの 冬(ハルマッタン)
+  ['rain', 'in bd np bt pk mm th la kh vn lk', [6, 7, 8, 9]],                        // 南アジア・東南アジアの 夏の モンスーン
+  ['rain', 'ng gh bj tg ci', [6, 7, 8, 9]],                                          // 西アフリカの モンスーン
+  ['storm', 'jp kr kp tw ph cn vn', [7, 8, 9, 10], '台風'],                          // 東アジアの 台風
+  ['storm', 'cu ht do jm bs mx us bz hn ni', [8, 9, 10], 'ハリケーン'],              // カリブ海・北米の ハリケーン
+  ['storm', 'au mg mz', [1, 2, 3], 'サイクロン'],                                     // 南半球の サイクロン(夏)
+  ['heat', 'es pt it gr tr fr', [7, 8]],                                              // 南ヨーロッパの 夏
+  ['heat', 'in pk', [4, 5]],                                                          // インドの モンスーン前
+  ['heat', 'au', [12, 1, 2]],                                                         // オーストラリアの 夏
+  ['fog', 'gb ie nl be dk', [10, 11, 12, 1, 2]],                                      // イギリスなどの 秋冬の きり
+  ['fog', 'pe cl', [6, 7, 8, 9]],                                                     // ペルー・チリの 海岸の きり(冬)
+  ['squall', 'br co ve gy sr ec cd cg cm ga gq cf my id bn pg sg', null],             // 熱帯雨林(1年中)
+];
+const GWX = {
+  nino: { icon: '🌊', name: 'エルニーニョ', say: 'エルニーニョが おきた!ペルーは 大雨、オーストラリアと インドネシアは もうしょ', set: { pe: 'squall', ec: 'squall', au: 'heat', id: 'heat', ph: 'heat' } },
+  cold: { icon: '🥶', name: 'かんぱ', say: '寒波(かんぱ)が きた!北の 国は みんな ふぶき', m: [12, 1, 2], north: true },
+};
+const NORTH = new Set('ru ca us cn jp kr kp mn kz kg tj uz tm af ir tr ge am az ua by pl de fr gb ie es pt it at ch cz sk hu ro bg rs hr si ba me mk al gr md lt lv ee fi se no dk nl be lu is'.split(' '));
+const COLD_HOME = new Set('ru ca fi se no is mn kz kg ee lv lt by'.split(' '));
+const DESERT_HOME = new Set('eg ly dz tn sa ae qa om ye iq kw bh jo sy ir eh mr ml ne td sd bf'.split(' '));
+const nowMonth = () => (typeof NOW_MONTH !== 'undefined' ? NOW_MONTH : new Date().getMonth() + 1);
+// 1ターンごとに 天気を うごかす(つづく ターン数が へり、新しく おきる)。大きな 気候の 変化が おきたら その 情報を かえす
+function rollWeather(rnd = Math.random) {
+  const g = G(); if (!g) return null;
+  g.wx = g.wx || {}; let news = null;
+  for (const c in g.wx) { g.wx[c].t--; if (g.wx[c].t <= 0) delete g.wx[c]; }
+  if (g.gwx) { g.gwx.t--; if (g.gwx.t <= 0) g.gwx = null; }
+  const m = nowMonth();
+  for (const [k, list, ms, nm] of CLIM) {
+    if (ms && !ms.includes(m)) continue;
+    for (const c of list.split(' ')) if (BY[c] && !g.wx[c] && rnd() < 0.12) g.wx[c] = { k, t: 2 + Math.floor(rnd() * 2), nm: nm || null };
+  }
+  if (!g.gwx && g.battles >= 4 && rnd() < 0.05) {
+    const k = rnd() < 0.5 ? 'nino' : 'cold';
+    if (k === 'nino' || GWX.cold.m.includes(m)) {
+      g.gwx = { k, t: 3 };
+      if (k === 'nino') for (const c in GWX.nino.set) g.wx[c] = { k: GWX.nino.set[c], t: 3, g: 'nino' };
+      else for (const c of NORTH) if (BY[c]) g.wx[c] = { k: 'snow', t: 2, g: 'cold' };
+      news = GWX[k];
+    }
+  }
+  return news;
+}
+const wxOf = c => { const g = G(); return g && g.wx && g.wx[c] || null; };
+const wxName = w => w.nm || WX[w.k].name;
+const wxBlock = c => { const w = wxOf(c); return !!w && w.k === 'storm'; };
+// バトルの 天気(せめる国の 天気)。home = 自分の はじめの 国
+function wxBattle(c, home, rhome = c) {
+  const w = wxOf(c); if (!w) return null;
+  const d = WX[w.k], k = w.k;
+  return {
+    k, icon: d.icon, say: w.nm ? d.say.replace('台風', w.nm) : d.say,
+    apply(B) {
+      const [L, R] = B.SD;
+      if (k === 'snow') { if (!COLD_HOME.has(home)) L.slow = 0.6; if (!COLD_HOME.has(rhome)) R.slow = 0.6; }
+      if (k === 'sand') { if (!DESERT_HOME.has(home)) L.rng = 0.55; if (!DESERT_HOME.has(rhome)) R.rng = 0.55; }
+      if (k === 'rain') L.vslow = R.vslow = 0.5;
+      if (k === 'storm') B.coast = false;
+      if (k === 'heat') L.wx = R.wx = 0.75;
+      if (k === 'fog') L.fog = R.fog = true;
+      if (k === 'squall') L.noAir = R.noAir = true;
+    },
+  };
+}
