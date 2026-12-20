@@ -1,5 +1,4 @@
 // ---------- 画面
-const checkAch = () => {}; // (cloud.js から よばれる。じっせきは まだ ない)
 const unitPics = {};
 function unitPic(t, color) {
   const k = t + color; if (unitPics[k]) return unitPics[k];
@@ -15,7 +14,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.5</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver1.6</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -85,7 +84,7 @@ function mapScreen(note, focusC) {
   show(`<div class="mapbox" id="mb"></div>
     <div class="hud top"><button id="quit" class="btn sm">🏠</button>
       <button class="stat sbtn" id="mine">${flagImg(g.me, 'ifl')}自分の国 <b>${myCount()}</b>/${CT.length}</button><span class="stat">🪙<b>${fmt(g.coins)}</b><small class="inc">+${fmt(income())}/ターン</small></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
-      <button class="btn sm" id="shop">🛒 ぐんび</button></div>
+      <button class="btn sm" id="achb">🏅 ${Object.keys(g.ach).length}/${ACH.length}</button><button class="btn sm" id="shop">🛒 ぐんび</button></div>
     <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button><button class="btn zb" id="home">🎯</button></div>
     <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}</button>
     <div class="card" id="card" hidden></div>
@@ -94,6 +93,7 @@ function mapScreen(note, focusC) {
   cleanup = () => M.stop();
   $('#quit').onclick = () => titleScreen();
   $('#shop').onclick = () => { SE.play('select'); shopScreen(null); };
+  $('#achb').onclick = () => { SE.play('select'); const d = document.createElement('div'); d.className = 'modal'; d.innerHTML = `<div class="mbox list"><div class="lhead"><b>🏅 じっせき ${Object.keys(g.ach).length}/${ACH.length}</b><button class="btn sm" id="ax" data-noconfirm>とじる</button></div><div class="lscroll">${ACH.map(a => `<div class="lrow ${g.ach[a.id] ? 'got' : ''}"><span class="ln">${g.ach[a.id] ? '🏅' : '⬜'} ${a.name}</span><small>${rewText(a)}</small></div>`).join('')}</div></div>`; document.body.appendChild(d); d.querySelector('#ax').onclick = () => d.remove(); };
   $('#zi').onclick = () => M.zoom(1.5); $('#zo').onclick = () => M.zoom(1 / 1.5);
   const goHome = () => { const own = CT.filter(c => mine(c.c)); const big = own.reduce((a, c) => c.area > a.area ? c : a, own[0]); M.focus(big.c, own.length > 25 ? 1.5 : own.length > 6 ? 2.2 : 3); SE.play('select'); };
   $('#home').onclick = goHome; $('#mine').onclick = goHome;
@@ -158,7 +158,7 @@ function shopScreen(target) {
     app().querySelectorAll('.up').forEach(b => b.onclick = () => { if (upgrade(b.dataset.t)) { SE.play('star'); draw(); } });
     if (target) {
       $('#fight').onclick = () => fight(target, f, via === 'sea');
-      const sr = $('#sur'); if (sr) sr.onclick = () => { const out = applyResult(target, f, { win: true, surrender: true, deadL: {}, deadR: {} }, false); resultModal(out, target, f); };
+      const sr = $('#sur'); if (sr) sr.onclick = () => { const out = applyResult(target, f, { win: true, surrender: true, sea: via === 'sea', deadL: {}, deadR: {} }, false); resultModal(out, target, f); };
     }
   };
   SPRITES_READY.then(draw);
@@ -175,6 +175,7 @@ function fight(target, f, sea) {
   const g = G();
   battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv }, en: f, sea, terrain: f.terrain, myCol: g.color, title: f.need > 1 ? `${BY[target].n}の 首都へ(${f.siege + 1}/${f.need})` : `${BY[target].n}へ しんげき!`, done: res => {
     if (!res) { mapScreen('にげて きた', target); return; }
+    res.sea = sea; res.sp = !!res.sp && res.win;
     const out = applyResult(target, f, res, false);
     resultModal(out, target, f);
   } });
@@ -192,6 +193,7 @@ function resultModal(out, target, f, defend) {
     out.cont.map(r => `<p>🏆 ${REG[r]}を ぜんぶ とった! ボーナス 🪙500・戦闘機2・エリート兵10</p>`).join(''),
     out.coins ? `<p>🪙 コイン +${fmt(out.coins)}</p>` : '',
     out.income ? `<p>💰 今ターンの 収入 +${fmt(out.income)}</p>` : '',
+    (out.ach || []).map(a => `<p class="achp">🏅 じっせき「${a.name}」 ごほうび ${rewText(a)}</p>`).join(''),
     lostCap(out.lost) ? `<p class="kn">けがで ぬけた 兵: ${lostCap(out.lost)}</p>` : '',
     !out.win && !defend ? '<p class="kn">生きのこった 兵は みんな もどってきた。てきも へっているよ。もういちど!</p>' : '',
     out.win && f.tier >= 2 && !defend ? '<p>⭐ 大国に 勝った! ほりょは エリート兵に なったよ</p>' : '',

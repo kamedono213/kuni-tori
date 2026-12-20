@@ -136,7 +136,7 @@ function battleScreen(opt) {
     st.reset(); draw(T);
     $('#cL').textContent = count(0); $('#cR').textContent = count(1);
     $('#tb').style.width = Math.min(100, B.t / TMAX * 100) + '%';
-    if (B.end && !sent) { over += dt; if (over > 1.3) { sent = true; opt.done({ win: B.end.win, deadL: B.dead(0), deadR: B.dead(1) }); } }
+    if (B.end && !sent) { over += dt; if (over > 1.3) { sent = true; opt.done({ win: B.end.win, sp: !!B.usedSp, deadL: B.dead(0), deadR: B.dead(1) }); } }
   });
   cleanup = () => { stop(); st.stop(); };
   function draw(T) {
