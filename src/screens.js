@@ -1,0 +1,208 @@
+// ---------- 画面
+const checkAch = () => {}; // (cloud.js から よばれる。じっせきは まだ ない)
+const unitPics = {};
+function unitPic(t, color) {
+  const k = t + color; if (unitPics[k]) return unitPics[k];
+  const cv = document.createElement('canvas'); cv.width = 120; cv.height = 84; const x = cv.getContext('2d');
+  x.scale(2, 2); DRAW[t](x, t === 'heli' ? 30 : t === 'art' ? 32 : 26, t === 'heli' ? 22 : 38, t === 'inf' ? 1 : 0.9, 1, COLORS[color] || ENEMY_COL, 0, false, 0);
+  return (unitPics[k] = cv.toDataURL());
+}
+const nameOf = c => esc(BY[c].n);
+const tierTag = c => BY[c].tier >= 2 ? `<span class="tier t${BY[c].tier}">${TIER_NAME[BY[c].tier]}</span>` : '';
+
+function titleScreen() {
+  const g = S.g;
+  show(`<div class="title">
+    <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
+    <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
+    <h1>国とり せかいとういつ</h1>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう!</p>
+    ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
+    <div class="tbtns">
+      ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
+      <button class="btn ${g ? '' : 'main big'}" id="new">🌏 あたらしく はじめる</button>
+      <div class="row2"><button class="btn" id="how">❓ あそびかた</button><button class="btn" id="keep">${S.id ? '☁️ ID「<span data-nofuri>' + esc(S.id) + '</span>」で ほぞん中' : '💾 きろくを ネットにも ほぞん'}</button></div>
+    </div></div>`, 'is-title');
+  if (g) $('#cont').onclick = () => { SE.play('start'); mapScreen(); };
+  $('#new').onclick = async () => { if (g && !await ask('<b>あたらしく はじめる?</b><p class="kn">いまの ゲームは 消えるよ</p>', 'はじめる')) return; SE.play('select'); setupScreen(); };
+  $('#how').onclick = () => howTo();
+  $('#keep').onclick = () => keepScreen();
+  $('#upd').onclick = () => appUpdate();
+}
+function howTo() {
+  ask(`<b>あそびかた</b><ol class="how">
+    <li>さいしょに すきな 国を 1つ えらぶ。<b>大国</b>から はじめると 少し 有利。</li>
+    <li><b>黄色く 光る 国</b>を せめられる。となりの 国と、海の 国からは 🚢 船で 行ける 国。</li>
+    <li>コインで 歩兵・戦車・大砲・ヘリを 買ったり、強化したり しよう。</li>
+    <li>バトルは 自動。勝つと その国が 自分の 国旗に なる。たおした てきは ほりょに なって 仲間に なるよ。</li>
+    <li>ぜんぶの 国を とったら 世界統一!</li></ol>`, 'わかった', '');
+}
+
+function setupScreen() {
+  const st = { color: 'red', diff: 1, mode: 'normal' };
+  const draw = () => {
+    show(`<div class="phead"><button id="back" class="btn sm">← もどる</button><b>じゅんび</b></div>
+      <div class="setup">
+      <div class="sbox"><b>自分の 色</b><div class="opts">${Object.entries(COLORS).map(([k, c]) => `<button class="opt ${st.color === k ? 'on' : ''}" data-col="${k}"><img src="${unitPic('inf', k)}" alt=""><img src="${unitPic('tank', k)}" alt=""><span>${c.name}</span></button>`).join('')}</div></div>
+      <div class="sbox"><b>むずかしさ</b><div class="opts">${DIFF.map((d, i) => `<button class="opt ${st.diff === i ? 'on' : ''}" data-diff="${i}"><span>${d.name}</span><small>${d.note}</small></button>`).join('')}</div></div>
+      ${S.clears ? `<div class="sbox"><b>モード</b><div class="opts"><button class="opt ${st.mode === 'normal' ? 'on' : ''}" data-mode="normal"><span>ふつう</span><small>てきは せめてこない</small></button><button class="opt ${st.mode === 'invade' ? 'on' : ''}" data-mode="invade"><span>大国が せめてくる</span><small>となりの 大国が ときどき せめてくる</small></button></div></div>` : ''}
+      <button class="btn main big" id="go">🌏 はじめる 国を えらぶ</button></div>`, 'is-page');
+    $('#back').onclick = () => titleScreen();
+    app().querySelectorAll('[data-col]').forEach(b => b.onclick = () => { st.color = b.dataset.col; SE.play('select'); draw(); });
+    app().querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { st.diff = +b.dataset.diff; SE.play('select'); draw(); });
+    app().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; SE.play('select'); draw(); });
+    $('#go').onclick = () => { SE.play('ok'); pickStart(st); };
+  };
+  draw();
+}
+
+// はじめる 国を 地図で えらぶ
+function pickStart(st) {
+  show(`<div class="mapbox" id="mb"></div>
+    <div class="hud top"><button id="back" class="btn sm">← もどる</button><b class="hmsg">はじめる 国を タップ</b></div>
+    <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button></div>
+    <div class="card" id="card" hidden></div>`, 'is-map');
+  let sel = null;
+  const M = makeMap($('#mb'), { onTap: c => { sel = c; M.set('sel', c); SE.play('select'); card(); } });
+  cleanup = () => M.stop();
+  $('#back').onclick = () => setupScreen();
+  $('#zi').onclick = () => M.zoom(1.5); $('#zo').onclick = () => M.zoom(1 / 1.5);
+  function card() {
+    const t = BY[sel], el = $('#card'); el.hidden = false;
+    el.innerHTML = `${flagImg(sel, 'cfl')}<div class="cinfo"><b>${nameOf(sel)}</b> ${tierTag(sel)}<small>${REG[t.reg]}${t.tier >= 2 ? '・大国なので 少し 有利!' : ''}</small></div>
+      <button class="btn main" id="startHere">この国で はじめる</button>`;
+    $('#startHere').onclick = () => { S.g = newGame(sel, st.color, st.diff, st.mode); S.g.own = {}; save(); SE.play('perfect'); mapScreen(`${BY[sel].n} から スタート! 黄色く 光る 国を せめよう`, sel); };
+  }
+  loadFlags(CT.map(c => c.c)).then(() => M.redraw());
+}
+
+// メインの 地図
+let lastFocus = null;
+function mapScreen(note, focusC) {
+  const g = G();
+  if (myCount() >= CT.length) return clearScreen();
+  const hi = attackable();
+  show(`<div class="mapbox" id="mb"></div>
+    <div class="hud top"><button id="quit" class="btn sm">🏠</button>
+      <span class="stat">${flagImg(g.me, 'ifl')}<b>${myCount()}</b>/${CT.length}</span><span class="stat">🪙<b>${fmt(g.coins)}</b></span><span class="stat">⚔️<b>${fmt(armyCount(g.army))}</b></span>
+      <button class="btn sm" id="shop">🛒 ぐんび</button></div>
+    <div class="zoomb"><button class="btn zb" id="zi">＋</button><button class="btn zb" id="zo">－</button><button class="btn zb" id="home">🎯</button></div>
+    <button class="btn listb" id="list">⚔️ せめられる国 ${hi.size}</button>
+    <div class="card" id="card" hidden></div>
+    ${note ? `<div class="note" id="note">${esc(note)}</div>` : ''}`, 'is-map');
+  const M = makeMap($('#mb'), { hi, onTap: c => select(c), focus: focusC || lastFocus || g.me, zoom: 3 });
+  cleanup = () => M.stop();
+  $('#quit').onclick = () => titleScreen();
+  $('#shop').onclick = () => { SE.play('select'); shopScreen(null); };
+  $('#zi').onclick = () => M.zoom(1.5); $('#zo').onclick = () => M.zoom(1 / 1.5);
+  $('#home').onclick = () => { M.focus(g.me, 3); SE.play('select'); };
+  $('#list').onclick = () => listModal(hi, c => { select(c); M.focus(c, 4); });
+  const nt = $('#note'); if (nt) setTimeout(() => nt.remove(), 3500);
+  if (focusC && mine(focusC) && focusC !== g.me) M.flashAt(focusC);
+  function select(c) {
+    lastFocus = c; M.set('sel', c); SE.play('select');
+    const el = $('#card'); el.hidden = false;
+    const o = ownerOf(c), via = hi.get(c);
+    if (mine(c)) { el.innerHTML = `${flagImg(g.me, 'cfl')}<div class="cinfo"><b>${nameOf(c)}</b><small>自分の 国だよ</small></div><button class="btn" id="cx">とじる</button>`; }
+    else {
+      const f = foeOf(c), od = oddsOf(f.V, f.tier);
+      el.innerHTML = `${flagImg(o, 'cfl')}<div class="cinfo"><b>${nameOf(c)}</b> ${tierTag(o)}${o !== c ? `<small>いまは ${nameOf(o)}の 国</small>` : ''}
+        <small>てき ${fmt(armyCount(f.army))}人 <span class="odds" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 行く' : ''}</small></div>
+        ${via ? `<button class="btn main" id="atk">⚔️ せめる</button>` : `<button class="btn" id="cx">まだ とおい</button>`}`;
+      if (via) $('#atk').onclick = () => { SE.play('ok'); shopScreen(c); };
+    }
+    const cx = $('#cx'); if (cx) cx.onclick = () => { el.hidden = true; M.set('sel', null); };
+  }
+  loadFlags(CT.map(c => c.c)).then(() => M.redraw());
+}
+function listModal(hi, onPick) {
+  const rows = [...hi.keys()].map(c => { const f = foeOf(c); return { c, f, od: oddsOf(f.V, f.tier), via: hi.get(c) }; }).sort((a, b) => a.f.V - b.f.V);
+  const d = document.createElement('div'); d.className = 'modal';
+  d.innerHTML = `<div class="mbox list"><div class="lhead"><b>せめられる国(よわい 順)</b><button class="btn sm" id="lx" data-noconfirm>とじる</button></div>
+    <div class="lscroll">${rows.map(r => `<button class="lrow" data-c="${r.c}" data-noconfirm>${flagImg(ownerOf(r.c), 'lfl')}<span class="ln">${nameOf(r.c)} ${tierTag(ownerOf(r.c))}</span>${r.via === 'sea' ? '🚢' : ''}<span class="odds" style="background:${r.od.c}">${r.od.t}</span></button>`).join('')}</div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#lx').onclick = () => d.remove();
+  d.querySelectorAll('.lrow').forEach(b => b.onclick = () => { d.remove(); onPick(b.dataset.c); });
+}
+
+// ぐんび(買う・強化する)。target が あれば その国との バトルの じゅんび
+function shopScreen(target) {
+  const g = G(), hi = target ? attackable() : null, via = target ? hi.get(target) : null;
+  const f = target ? foeOf(target) : null;
+  const draw = () => {
+    const od = f ? oddsOf(f.V, f.tier) : null;
+    show(`<div class="phead"><button id="back" class="btn sm">← 地図</button><b>${target ? 'バトルの じゅんび' : 'ぐんび'}</b><span class="stat">🪙<b>${fmt(g.coins)}</b></span></div>
+      <div class="shop ${target ? 'two' : ''}">
+      ${target ? `<div class="vs">
+        <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}人</small></div><b class="vsx">VS</b>
+          <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}人</small></div></div>
+        <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>
+        <button class="btn main big" id="fight">⚔️ たたかう!</button>
+        ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
+      </div>` : ''}
+      <div class="units">${UT.map(t => { const u = UNITS[t], lv = g.lv[t], uc = upCost(t, lv); return `<div class="urow">
+        <img class="upic" src="${unitPic(t, g.color)}" alt=""><div class="uinfo"><b>${u.name} <span class="cnt">×${fmt(g.army[t])}</span> <span class="lv">Lv${lv}</span></b><small>${u.note}</small></div>
+        <div class="ubtn"><button class="btn sm buy" data-t="${t}" data-n="1" ${g.coins < u.cost ? 'disabled' : ''}>+1<small>🪙${u.cost}</small></button><button class="btn sm buy" data-t="${t}" data-n="10" ${g.coins < u.cost * 10 ? 'disabled' : ''}>+10<small>🪙${u.cost * 10}</small></button><button class="btn sm up" data-t="${t}" ${lv >= 10 || g.coins < uc ? 'disabled' : ''}>⬆️強化<small>${lv >= 10 ? 'MAX' : '🪙' + fmt(uc)}</small></button></div></div>`; }).join('')}</div>
+      </div>`, 'is-page shopp');
+    $('#back').onclick = () => mapScreen(null, target);
+    app().querySelectorAll('.buy').forEach(b => b.onclick = () => { if (buy(b.dataset.t, +b.dataset.n)) { SE.play('ok'); draw(); } });
+    app().querySelectorAll('.up').forEach(b => b.onclick = () => { if (upgrade(b.dataset.t)) { SE.play('star'); draw(); } });
+    if (target) {
+      $('#fight').onclick = () => fight(target, f, via === 'sea');
+      const sr = $('#sur'); if (sr) sr.onclick = () => { const out = applyResult(target, f, { win: true, surrender: true, deadL: {}, deadR: {} }, false); resultModal(out, target, f); };
+    }
+  };
+  draw();
+}
+
+function fight(target, f, sea) {
+  const g = G();
+  battleScreen({ me: g.me, foe: ownerOf(target), my: { army: g.army, lv: g.lv }, en: f, sea, myCol: g.color, title: `${BY[target].n}へ しんげき!`, done: res => {
+    if (!res) { mapScreen('にげて きた', target); return; }
+    const out = applyResult(target, f, res, false);
+    resultModal(out, target, f);
+  } });
+}
+function lostCap(o) { return UT.filter(t => o[t]).map(t => `${UNITS[t].name}${o[t]}`).join('・'); }
+function resultModal(out, target, f, defend) {
+  if (out.win) SE.play(defend ? 'clear' : 'perfect'); else SE.play('over');
+  show('<div class="mapbox"></div>', 'is-map');
+  const head = defend ? (out.win ? `🛡️ ${BY[target].n}を まもった!` : `${BY[target].n}を とられた…`) : out.win ? `🎉 ${BY[target].n}を とった!` : `まけた… ${BY[target].n}は とれなかった`;
+  const body = [
+    out.win && lostCap(out.cap) ? `<p>🙋 ほりょが なかまに: <b>${lostCap(out.cap)}</b></p>` : '',
+    out.coins ? `<p>🪙 コイン +${fmt(out.coins)}</p>` : '',
+    lostCap(out.lost) ? `<p class="kn">けがで ぬけた 兵: ${lostCap(out.lost)}</p>` : '',
+    !out.win && !defend ? '<p class="kn">てきも へっているよ。兵を ふやして もういちど!</p>' : '',
+    out.win && f.tier >= 2 && !defend ? '<p>⭐ 大国に 勝った! ほりょが たくさん!</p>' : '',
+    out.help ? '<p class="kn">兵が いなくなったので 3人 かけつけて くれた</p>' : '',
+  ].join('');
+  ask(`<b class="rh">${head}</b>${body}`, out.win && !defend ? '地図へ' : 'OK', '').then(() => {
+    if (myCount() >= CT.length) return clearScreen();
+    const inv = !defend && out.win ? pickInvasion() : null;
+    if (inv) return invasion(inv, target);
+    mapScreen(null, target);
+  });
+}
+function invasion(inv, last) {
+  const g = G(), f = foeOf(inv.target, inv.attacker);
+  SE.play('ng');
+  ask(`<b class="rh">⚠️ ${BY[inv.attacker].n}が せめてきた!</b><p>${flagImg(inv.attacker, 'ifl')} ねらわれたのは ${BY[inv.target].n}</p><p class="kn">てき ${fmt(armyCount(f.army))}人</p>`, '🛡️ まもる', '').then(() => {
+    battleScreen({ me: g.me, foe: inv.attacker, my: { army: g.army, lv: g.lv }, en: f, sea: false, myCol: g.color, title: `${BY[inv.target].n}を まもれ!`, done: res => {
+      const r = res || { win: false, deadL: {}, deadR: {} };
+      const out = applyResult(inv.target, f, r, true);
+      resultModal(out, inv.target, f, true);
+    } });
+  });
+}
+function clearScreen() {
+  const g = G();
+  if (!g.cleared) { g.cleared = true; S.clears = (S.clears || 0) + 1; save(); }
+  SE.play('perfect');
+  show(`<div class="clear"><div class="cbig">${flagImg(g.me, 'clfl')}</div><h1>🌏 せかいとういつ!</h1>
+    <p>${nameOf(g.me)}の 国旗で 世界が 1つに なった!</p><p class="kn">バトル ${g.battles}回・勝ち ${g.wins}回</p>
+    <p>${S.clears === 1 ? '🆕 むずかしさを えらぶ 画面に「大国が せめてくる」モードが 出たよ!' : ''}</p>
+    <button class="btn main big" id="again">もういちど あそぶ</button><button class="btn" id="tt">タイトルへ</button></div>`, 'is-page');
+  $('#again').onclick = () => { S.g = null; save(); setupScreen(); };
+  $('#tt').onclick = () => titleScreen();
+}
