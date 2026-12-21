@@ -282,23 +282,23 @@ function attackable() {
 }
 
 // ---------- ユニット・軍の強さ・バトルの しくみ(画面を使わない部分。tools/simtest.js でも 動かす)
-// バトルは「街とり」(citywar.js・warscreen.js)。札として 使うのは CARD の 8つ。歩兵と そのほかの 兵器は 始めの 兵を 少し ふやす。
+// バトルは「街とり」(citywar.js・warscreen.js)。札として 使うのは CARD の 8つ(兵器は citywar.js の UNIT)。歩兵と そのほかの 兵器は 始めの 兵を 少し ふやす。
 // hp・dmg などは Ver2 の 横出撃バトルの 数(いまは 使っていない)
 const UNITS = {
   inf: { name: '歩兵', cls: 'light', cost: 10, hp: 10, dmg: 2, cd: 1.0, range: 90, spd: 28, vs: { art: 2 }, note: '始めの 兵が 少し ふえる' },
-  horse: { name: '騎兵', cls: 'light', cost: 16, hp: 14, dmg: 3, cd: 0.9, range: 45, spd: 55, vs: { art: 2.5 }, note: '街の 兵 ぜんいんで はやく 進む' },
-  tank: { name: '戦車', cls: 'veh', cost: 45, hp: 52, dmg: 11, cd: 1.6, range: 140, spd: 22, vs: { light: 2 }, note: 'つぎの 進軍が とても つよい' },
-  art: { name: '大砲', cls: 'art', cost: 70, hp: 24, dmg: 15, cd: 2.6, range: 320, spd: 13, splash: 46, vs: { veh: 2 }, note: 'ねらった 街の 兵を 半分に' },
+  horse: { name: '騎兵', cls: 'light', cost: 16, hp: 14, dmg: 3, cd: 0.9, range: 45, spd: 55, vs: { art: 2.5 }, note: 'とても はやい。白い 街と 大砲に つよい' },
+  tank: { name: '戦車', cls: 'veh', cost: 45, hp: 52, dmg: 11, cd: 1.6, range: 140, spd: 22, vs: { light: 2 }, note: '歩兵に つよい。おそい。大砲に よわい' },
+  art: { name: '大砲', cls: 'art', cost: 70, hp: 24, dmg: 15, cd: 2.6, range: 320, spd: 13, splash: 46, vs: { veh: 2 }, note: '街から となりを うちつづける。戦車に つよい' },
   bike: { name: 'バイク兵', cls: 'veh', cost: 30, hp: 22, dmg: 5, cd: 0.6, range: 80, spd: 62, vs: { light: 1.5 }, note: 'はやい。兵に つよい' },
-  heli: { name: 'ヘリ', cls: 'air', cost: 110, hp: 90, dmg: 14, cd: 0.7, range: 180, spd: 40, vs: { veh: 2 }, note: 'どの 街へも とんで いける' },
-  medic: { name: '救急車', cls: 'veh', cost: 50, hp: 40, dmg: 0, cd: 1.5, range: 150, spd: 26, heal: 5, note: '自分の 街の 兵を すぐ ふやす' },
+  heli: { name: 'ヘリ', cls: 'air', cost: 110, hp: 90, dmg: 14, cd: 0.7, range: 180, spd: 40, vs: { veh: 2 }, note: '歩兵を のせて どの 街へも とぶ' },
+  medic: { name: '救急車', cls: 'veh', cost: 50, hp: 40, dmg: 0, cd: 1.5, range: 150, spd: 26, heal: 5, note: 'いる 街の 兵が はやく ふえる。兵器も なおる' },
   sniper: { name: '狙撃兵', cls: 'light', cost: 28, hp: 8, dmg: 9, cd: 2.2, range: 340, spd: 20, vs: { light: 2.5 }, note: 'とおくから 兵を ねらう' },
   apc: { name: '装甲車', cls: 'veh', cost: 55, hp: 70, dmg: 7, cd: 0.8, range: 110, spd: 36, vs: { light: 2 }, note: 'かたくて はやい。兵に つよい' },
   jet: { name: '戦闘機', cls: 'air', cost: 90, hp: 60, dmg: 10, cd: 0.8, range: 220, spd: 60, vs: { air: 3 }, gnd: 0.6, note: '空の てきに とても つよい' },
   drone: { name: 'ドローン', cls: 'air', cost: 20, hp: 12, dmg: 3, cd: 0.7, range: 90, spd: 50, vs: { light: 1.5 }, note: 'やすい。空から 兵を ねらう' },
   guard: { name: '重装兵', cls: 'light', cost: 40, hp: 70, dmg: 3, cd: 1.0, range: 50, spd: 22, note: 'とても かたい。まえで まもる' },
   missile: { name: 'ミサイル', cls: 'air', cost: 35, hp: 10, dmg: 45, cd: 1, range: 24, spd: 150, boom: 70, vs: { air: 3 }, note: '4びょう後に 街の 兵を 大きく へらす' },
-  supply: { name: '補給車', cls: 'veh', cost: 60, hp: 45, dmg: 0, cd: 1, range: 60, spd: 14, energy: 0.25, note: 'しばらく 自分の 街の 兵が はやく ふえる' },
+  supply: { name: '補給車', cls: 'veh', cost: 60, hp: 45, dmg: 0, cd: 1, range: 60, spd: 14, energy: 0.25, note: 'いる 街と となりの 街の 兵が はやく ふえる' },
   trans: { name: '輸送ヘリ', cls: 'air', cost: 90, hp: 80, dmg: 0, cd: 1, range: 200, spd: 45, drop: 5, note: '歩兵を 5にん はこんで くる' },
   panjan: { name: 'ころがり ばくだん', cls: 'veh', cost: 40, hp: 30, dmg: 60, cd: 1, range: 20, spd: 70, boom: 70, vs: { base: 3 }, note: 'ころがって ドカン!陣地に つよい' },
   eng: { name: '工兵車', cls: 'veh', cost: 60, hp: 80, dmg: 8, cd: 1.2, range: 50, spd: 24, vs: { base: 4 }, note: '自分の 街を とりでに する' },
@@ -313,16 +313,16 @@ const UNITS = {
 const UT = Object.keys(UNITS);
 const BUY = ['tank', 'art', 'horse', 'heli', 'medic', 'eng', 'missile', 'supply', 'inf']; // いま やとえる もの(歩兵の ほかは 札)。ほかの 兵器は 持っていれば 始めの 兵が 少し ふえる
 // バトルで 使う 札
-// tg: send=なぞって 送る 時に きく / foe=てきか 白い 街を タップ / own=自分の 街を タップ / now=すぐ
+// tg: own=自分の 街を タップ(兵器は 街に 出て、たおされるまで のこる。工兵車は とりでに) / foe=てきか 白い 街を タップ
 const CARD = {
-  tank: { tg: 'send', say: '進軍が つよい', how: '戦車: つぎに 送る 兵が とても つよい。なぞって 送ろう' },
-  art: { tg: 'foe', say: '兵を 半分に', how: '大砲: ねらう 街を タップ。兵が 半分に なる' },
-  horse: { tg: 'send', say: 'ぜんいん 急ぐ', how: '騎兵: 街の 兵が ぜんいん はやく 進む。街は からに なるよ' },
-  heli: { tg: 'send', say: 'どこへも とぶ', how: 'ヘリ: 自分の 街から どの 街へも なぞって とべる' },
-  medic: { tg: 'own', say: '兵を ふやす', how: '救急車: 自分の 街を タップ。すぐに 兵が ふえる' },
+  tank: { tg: 'own', say: '歩兵に つよい', how: '戦車: 自分の 街を タップして 出す。なぞると いっしょに 進む' },
+  art: { tg: 'own', say: 'となりを うつ', vs: '戦車に つよい', how: '大砲: てきの となりの 街に おこう。ずっと うちつづける' },
+  horse: { tg: 'own', say: 'はやい', vs: '大砲に つよい', how: '騎兵: 白い 街や 大砲の となりに 出そう。すぐに とれる' },
+  heli: { tg: 'own', say: 'どこへも とぶ', how: 'ヘリ: 兵の 多い 街に 出そう。なぞると 兵を のせて とぶ' },
+  medic: { tg: 'own', say: '兵が ふえる', how: '救急車: 兵を ふやしたい 街に おこう。兵器も なおす' },
   eng: { tg: 'own', say: 'とりでを 作る', how: '工兵車: 自分の 街を タップ。となりの てきを うつ 🛡️とりでに' },
   missile: { tg: 'foe', say: 'あとで ドカン', how: 'ミサイル: ねらう 街を タップ。4びょう後に 兵が とても へる' },
-  supply: { tg: 'now', say: 'みんな ふえる', how: '' },
+  supply: { tg: 'own', say: 'まわりも ふえる', how: '補給車: 自分の 街の まん中に おこう。となりの 街も ふえる' },
 };
 const CARDS = Object.keys(CARD);
 // やとえる ように なる 条件: n=とった国の数 / sea=船で 上陸した回数 / big=大国に 勝った回数 / cont=せいはした 大陸の数
@@ -595,7 +595,19 @@ const wxBlock = c => { const w = wxOf(c); return !!w && w.k === 'storm'; };
 
 // ---------- バトル「街とり」の ルール(画面なし。tools/warsim.js でも 同じ ものを 使う)
 // 国の 形の 中の 街を、街から 街へ 兵を 送って とりあう。持ち主 own: 0=だれの でもない 1=自分 2=てき
-const WAR = { TMAX: 90, RUSH: 50, GROW: [0, 0.7, 0.95, 1.2], CAPG: 0.3, FULL: [0, 36, 44, 52], TANK: 1.6, ART: 0.5, ARTMIN: 6, FORT: 1.3, GUN: 0.6, FAC: 1.8, AIR: 0.6, AIRG: 0.8, MIS: 0.35, MISMIN: 12, MISWAIT: 4, MEDIC: 7, SUP: 1.8, SUPT: 10, ENG: 1, HORSE: 2, CARD0: 15, CARDT: 14 };
+// 街の 兵は 歩兵(数 n.t)と 兵器(n.u)。札を つかうと 兵器が 自分の 街に 出て、たおされるまで のこる(Ver4.1)
+const WAR = { TMAX: 90, RUSH: 50, GROW: [0, 0.7, 0.95, 1.2], CAPG: 0.3, FULL: [0, 36, 44, 52], FORT: 1.3, GUN: 0.6, FAC: 1.8, AIR: 0.6, AIRG: 0.8, MIS: 0.35, MISMIN: 12, MISWAIT: 4, ENG: 1, CARD0: 3, CARDT: 8, ARTCD: 4, ARTD: 6, ARTTK: 5, NEU: 2.2, MEDG: 0.8, MEDH: 0.6, SUPG: 1.5 };
+// 兵器。hp=兵 何人ぶんの かたさ / pw=せめる 強さ / sp=進む 時間の 倍率 / go=なぞると いっしょに 進む(大砲・救急車・補給車は 街に のこる)
+const UNIT = {
+  tank: { hp: 7, pw: 1.8, sp: 1.5, go: 1 }, // 歩兵に つよい(歩兵の こうげきは 半分しか きかない)。おそい
+  horse: { hp: 5, pw: 1.3, sp: 0.4, go: 1 }, // とても はやい。白い 街と 大砲に つよい
+  heli: { hp: 5, pw: 1.2, go: 1 }, // 街の 歩兵を のせて どこへも とぶ
+  art: { hp: 4, pw: 0.5 }, // となりの 街を うつ。戦車に つよい
+  medic: { hp: 3, pw: 0.5 }, // いる 街の 兵が はやく ふえる・兵器が なおる
+  supply: { hp: 3, pw: 0.5 }, // いる 街と となりの 自分の 街が はやく ふえる
+};
+// じゃんけん: せめる 側 a(''=歩兵)が まもる 兵器 d に あたえる ききめ
+const VS = (a, d) => d === 'tank' ? (a === 'tank' ? 1 : 0.6) : d === 'art' && a === 'horse' ? 3 : 1;
 // 特別な 街: 国ごとに いつも 同じ 所。自分と てきの 間に おく
 const SPOT = {
   fac: { icon: '🏭', name: '工場', say: '兵が はやく ふえる', col: '#ff9a3c' },
@@ -626,27 +638,32 @@ const WXFX = {
 };
 // 大国戦(opt.boss 1=大国 2=超大国): 首都を とると のこりの 兵が 第2の首都へ うつる(1回)。てきも 予告してから 札を つかう
 const BOSS = { move: [0, 7, 16], first: 20, every: [0, 17, 13], max: [0, 2, 4], warn: 1.5 };
-// opt = { c: 戦場の 国, adv: 自分の 始めの 兵の 倍率(0.85〜1.25), lvl: てきの かしこさ 0〜3, more: てきが 始めから もつ 街の 数, defend: 自分の 首都を まもる, defMul, rnd }
+// opt = { c: 戦場の 国, adv: 自分の 始めの 兵の 倍率(0.85〜1.25), lvl: てきの かしこさ 0〜3, more: てきが 始めから もつ 街の 数, defend: 自分の 首都を まもる, defMul, rnd,
+//   eu: てきが 出す 兵器 ['tank',…], ulv: 自分の 兵器の Lv {tank:2,…}, elv: てきの 兵器の Lv }
 function makeWar(opt) {
   const rnd = opt.rnd || Math.random, D = CITY[opt.c], foe = opt.defend ? 1 : 2, atk = 3 - foe; // foe = 首都を もっている 側
-  const N = D[3].map((a, i) => ({ i, x: a[0], y: a[1], n: a[2], s: a[3], b: a[4], rd: a[5] || '', own: 0, t: 0, cap: i === 0, base: false, sp: '', fort: false, nb: [], sg: [], hit: 0 }));
+  const N = D[3].map((a, i) => ({ i, x: a[0], y: a[1], n: a[2], s: a[3], b: a[4], rd: a[5] || '', own: 0, t: 0, u: [], cap: i === 0, base: false, sp: '', fort: false, nb: [], sg: [], hit: 0 }));
   const E = D[4].map(e => ({ a: e[0], b: e[1], sea: e[2], len: Math.hypot(N[e[0]].x - N[e[1]].x, N[e[0]].y - N[e[1]].y) }));
   E.forEach(e => { N[e.a].nb.push(e.b); N[e.b].nb.push(e.a); });
   const avg = E.reduce((s, e) => s + e.len, 0) / E.length, d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const far = N.slice(1).sort((a, b) => d2(b, N[0]) - d2(a, N[0]))[0];
   N.forEach(n => { n.t = Math.max(3, 3 + n.s * 2 + Math.floor(rnd() * 5) - (opt.ease ? 3 : 0)); }); if (!opt.noSpot) spotsOf(opt.c).forEach(([i, k]) => { N[i].sp = k; N[i].fort = k === 'fort'; });
   N[0].own = foe; far.own = atk; far.base = true; far.s = 3;
-  const st = { 1: 22 * (opt.adv || 1) * (opt.ease ? EASE.adv : 1), 2: 18 + Math.min(4, (opt.lvl || 0) * 5) }; st[1] += 9 * (opt.more || 0); // てきの 街が 多い 大国では、自分の 兵も 多めで 上陸
+  const st = { 1: 22 * (opt.adv || 1) * (opt.ease ? EASE.adv : 1), 2: 18 + Math.min(4, (opt.lvl || 0) * 5) }; st[1] += 13 * (opt.more || 0); // てきの 街が 多い 大国では、自分の 兵も 多めで 上陸
   N[0].t = st[foe] + (foe === 2 ? Math.max(0, (N.length <= 5 ? 4 : 9) + ({ rush: -6, keep: 7 }[opt.pers] || 0)) : 0); far.t = st[atk]; // てきの 首都は はじめから 兵が 多い(いきなり 首都だけ ねらって おわらない ように)
   N.filter(n => !n.own).sort((a, b) => d2(a, N[0]) - d2(b, N[0])).slice(0, opt.more || 0).forEach(n => { n.own = foe; n.t = 8; });
-  const W = { N, E, G: [], M: [], boost: { 1: 0, 2: 0 }, cd: { 1: WAR.CARD0, 2: WAR.CARD0 }, T: 0, over: false, win: false, why: '', ev: [], lost: { 1: 0, 2: 0 }, sent: { 1: 0, 2: 0 }, lvl: opt.lvl || 0, took: 0, fx: WXFX[opt.wx] || {}, pers: opt.pers || '' };
+  const W = { N, E, G: [], M: [], cd: { 1: WAR.CARD0, 2: 0 }, T: 0, over: false, win: false, why: '', ev: [], lost: { 1: 0, 2: 0 }, sent: { 1: 0, 2: 0 }, lvl: opt.lvl || 0, took: 0, fx: WXFX[opt.wx] || {}, pers: opt.pers || '', es: { neu: 0, me: 0, two: 0 }, et: { neu: 0, me: 0 }, kill: { 1: 0, 2: 0 } };
   let capI = 0; W.capI = () => capI;
   const pers = W.pers, seaOf = (a, b) => E.some(e => e.sea && (e.a === a && e.b === b || e.a === b && e.b === a));
   W.can = k => !(W.fx.no || []).includes(k);
   const defOf = n => (n.fort ? WAR.FORT : 1) * (n.own === 0 ? 1 : (n.cap ? 1.3 : n.base ? 1.1 : 1) * (n.own === 2 ? opt.defMul || 1 : 1));
   W.defOf = defOf;
+  W.mkU = (k, own) => { const h = UNIT[k].hp * lvMult(own === 1 ? (opt.ulv || {})[k] : opt.elv || 1); return { k, hp: h, mx: h, cd: 1.5 }; };
+  // 兵器の かたさ(歩兵で せめた 時の 兵 何人ぶん)
+  W.uDef = n => n.u.reduce((s, u) => s + u.hp / VS('', u.k), 0);
   W.rush = () => 1 + Math.max(0, W.T - WAR.RUSH) * 0.025; // のこり 40びょうから: ラストスパート(せめる 力が だんだん 上がる → にらみあいで 終わらない)
-  W.grow = n => n.own ? (WAR.GROW[n.s] + (n.cap || n.base ? WAR.CAPG : 0) + (n.sp === 'fac' ? WAR.FAC : n.sp === 'air' ? WAR.AIRG : 0)) * (W.boost[n.own] > 0 ? WAR.SUP : 1) * (opt.ease && n.own === 2 ? EASE.grow : 1) * (W.fx.grow || 1) : 0;
+  const has = (n, k) => n.u.some(u => u.k === k);
+  W.grow = n => n.own ? (WAR.GROW[n.s] + (n.cap || n.base ? WAR.CAPG : 0) + (n.sp === 'fac' ? WAR.FAC : n.sp === 'air' ? WAR.AIRG : 0) + n.u.filter(u => u.k === 'medic').length * WAR.MEDG) * (has(n, 'supply') || n.nb.some(k => N[k].own === n.own && has(N[k], 'supply')) ? WAR.SUPG : 1) * (opt.ease && n.own === 2 ? EASE.grow : 1) * (W.fx.grow || 1) : 0;
   W.full = n => WAR.FULL[n.s] + (n.cap || n.base || n.sp === 'fac' ? 10 : 0);
   // src から dst への 道(とちゅうは 自分の 街だけ)
   W.route = (s, d, own) => {
@@ -654,64 +671,83 @@ function makeWar(opt) {
     while (q.length) { const k = q.shift(); for (const m of N[k].nb) if (!(m in pv)) { pv[m] = k; if (m === d) { const r = [d]; let z = k; while (z !== -1) { r.unshift(z); z = pv[z]; } return r; } if (N[m].own === own) q.push(m); } }
     return null;
   };
-  // 兵の 半分を 送る。kind: ''(歩く) 'tank'(守りを やぶる) 'heli'(どこへでも とぶ) 'horse'(ぜんいんで はやく)。道が つながって いなくても 空港からは とべる
-  W.send = (srcs, dst, own, kind = '') => {
-    let ok = 0; if (kind && !W.can(kind)) return 0;
+  // なぞって 送る: 歩兵は 半分、動く 兵器(戦車・騎兵・ヘリ)は ぜんぶ。兵器は 種類ごとに 分かれて 自分の 速さで 進む。ヘリが いれば 歩兵を のせて とぶ
+  const mkG = (own, n, k, path, fly, mx) => { const g = { own, n, n0: n, k, mx: mx || 0, pw: k ? UNIT[k].pw : 1, fly, path, leg: 0, p: 0, inf: 0 }; setLeg(g); W.G.push(g); return g; };
+  W.send = (srcs, dst, own) => {
+    let ok = 0;
     for (const s of srcs) {
-      const n = N[s]; if (n.own !== own || s === dst) continue; const k = kind === 'horse' ? Math.floor(n.t - 1) : Math.floor(n.t / 2); if (k < 1) continue;
-      let path = kind === 'heli' ? null : W.route(s, dst, own), fly = false; if (!path && !W.fx.fly && (kind === 'heli' || n.sp === 'air')) { path = [s, dst]; fly = true; } if (!path) continue;
-      n.t -= k; ok += k; const g = { own, n: k, n0: k, pw: kind === 'tank' ? WAR.TANK : 1, kind, fly, path, leg: 0, p: 0 }; setLeg(g); W.G.push(g);
+      const n = N[s]; if (n.own !== own || s === dst) continue;
+      const k = Math.floor(n.t / 2), path = W.route(s, dst, own), heli = !W.fx.fly && n.u.find(u => u.k === 'heli'), air = !W.fx.fly && n.sp === 'air';
+      if (heli) { n.u.splice(n.u.indexOf(heli), 1); const g = mkG(own, heli.hp, 'heli', [s, dst], true, heli.mx); if (k >= 1) { g.inf = k; n.t -= k; } ok += k + 1; }
+      else if (k >= 1 && (path || air)) { n.t -= k; ok += k; mkG(own, k, '', path || [s, dst], !path); }
+      if (path) for (const u of n.u.filter(u => UNIT[u.k].go && u.k !== 'heli')) { n.u.splice(n.u.indexOf(u), 1); mkG(own, u.hp, u.k, path, false, u.mx); ok++; }
     }
-    if (ok) { if (kind) W.cd[own] = WAR.CARDT; W.sent[own] += ok; W.ev.push({ k: 'go', own, kind }); }
+    if (ok) { W.sent[own] += ok; W.ev.push({ k: 'go', own }); if (own === 2) W.es[N[dst].own === 0 ? 'neu' : 'me']++; }
     return ok;
   };
-  const setLeg = g => { const a = N[g.path[g.leg]], b = N[g.path[g.leg + 1]], L = d2(a, b) / avg; g.p = 0; g.dur = g.fly ? Math.min(3.2, Math.max(0.9, L * 1.1)) : Math.min(3.8, Math.max(1.2, L * 2.2)); if (!g.fly) g.dur *= seaOf(a.i, b.i) ? W.fx.sea || 1 : W.fx.land || 1; if (g.kind === 'horse') g.dur /= WAR.HORSE; if (g.fly && g.kind !== 'heli') g.dur *= WAR.AIR; };
-  W.art = dst => { const n = N[dst], k = Math.min(n.t, Math.max(WAR.ARTMIN, n.t * WAR.ART)); n.t -= k; if (n.own) W.lost[n.own] += k; n.hit = 1; W.ev.push({ k: 'art', i: dst, n: Math.round(k) }); };
+  const setLeg = g => { const a = N[g.path[g.leg]], b = N[g.path[g.leg + 1]], L = d2(a, b) / avg; g.p = 0; g.dur = g.fly ? Math.min(3.2, Math.max(0.9, L * 1.1)) : Math.min(3.8, Math.max(1.2, L * 2.2)); if (!g.fly) g.dur *= (seaOf(a.i, b.i) ? W.fx.sea || 1 : W.fx.land || 1) * (g.k ? UNIT[g.k].sp || 1 : 1); if (g.fly && g.k !== 'heli') g.dur *= WAR.AIR; };
+  const hurtU = (n, u, d) => { u.hp -= d; if (n.own) W.lost[n.own] += d; if (u.hp <= 0.01) { n.u.splice(n.u.indexOf(u), 1); W.kill[n.own]++; W.ev.push({ k: 'kill', i: n.i, u: u.k, own: n.own }); } };
   W.missile = (dst, own) => { W.M.push({ own, i: dst, t: WAR.MISWAIT }); W.ev.push({ k: 'mis', i: dst, own }); }; // 4びょう あとに おちる。だれの 街に なっていても へる
-  W.medic = dst => { N[dst].t += WAR.MEDIC; W.ev.push({ k: 'medic', i: dst, n: WAR.MEDIC }); };
-  W.eng = dst => { N[dst].fort = true; N[dst].t += WAR.ENG; W.ev.push({ k: 'fort', i: dst }); };
-  W.supply = own => { W.boost[own] = WAR.SUPT; W.ev.push({ k: 'sup', own }); };
-  // 街を えらぶ 札・すぐ きく 札。つかえたら true
-  W.card = (k, own, dst) => { const r = W.can(k) && use(k, own, dst); if (r) W.cd[own] = WAR.CARDT; return r; };
+  W.art = dst => { const n = N[dst], k = Math.min(n.t, Math.max(6, n.t * 0.5)); n.t -= k; if (n.own) W.lost[n.own] += k; const tk = n.u.find(u => u.k === 'tank'); if (tk) hurtU(n, tk, WAR.ARTTK); n.hit = 1; W.ev.push({ k: 'art', i: dst, n: Math.round(k) }); }; // 大国の 予告つき 大砲
+  // 札: 兵器は 自分の 街に 出す / 工兵車は 自分の 街を とりでに / ミサイルは てきか 白い 街へ。つかえたら true
+  W.card = (k, own, dst) => { const r = W.can(k) && W.cd[own] <= 0 && use(k, own, dst); if (r) W.cd[own] = own === 1 ? WAR.CARDT : 0; return r; };
   const use = (k, own, dst) => {
-    const n = N[dst];
-    if (k === 'art' || k === 'missile') { if (!n || n.own === own) return false; if (k === 'art') W.art(dst); else W.missile(dst, own); return true; }
-    if (k === 'medic' || k === 'eng') { if (!n || n.own !== own || (k === 'eng' && n.fort)) return false; W[k](dst); return true; }
-    if (k === 'supply') { W.supply(own); return true; } return false;
+    const n = N[dst]; if (!n) return false;
+    if (UNIT[k]) { if (n.own !== own) return false; n.u.push(W.mkU(k, own)); W.ev.push({ k: 'dep', i: dst, u: k, own }); return true; }
+    if (k === 'missile') { if (n.own === own) return false; W.missile(dst, own); return true; }
+    if (k === 'eng') { if (n.own !== own || n.fort) return false; n.fort = true; n.t += WAR.ENG; W.ev.push({ k: 'fort', i: dst }); return true; }
+    return false;
   };
-  const take = (n, own, t) => { const prev = n.own; n.own = own; n.t = Math.max(1, t); W.ev.push({ k: 'take', i: n.i, own, prev }); if (own === 1) W.took++; };
+  const take = (n, s) => { const prev = n.own; n.own = s.own; n.u = []; if (s.k) { n.t = 0; n.u.push({ k: s.k, hp: s.n, mx: s.mx || s.n, cd: 1 }); } else n.t = Math.max(1, s.n); W.ev.push({ k: 'take', i: n.i, own: s.own, prev }); if (s.own === 1) W.took++; if (s.own === 2) W.et[prev ? 'me' : 'neu']++; };
+  const land = (n, s) => { if (s.k) n.u.push({ k: s.k, hp: s.n, mx: s.mx || s.n, cd: 1 }); else n.t += s.n; };
   W.count = own => N.filter(n => n.own === own).length;
-  W.sum = own => N.reduce((s, n) => s + (n.own === own ? n.t : 0), 0) + W.G.reduce((s, g) => s + (g.own === own ? g.n : 0), 0);
+  W.sum = own => N.reduce((s, n) => s + (n.own === own ? n.t + n.u.reduce((a, u) => a + u.hp, 0) : 0), 0) + W.G.reduce((s, g) => s + (g.own === own ? g.n + g.inf : 0), 0);
   const end = (win, why) => { if (W.over) return; W.over = true; W.win = win; W.why = why; W.ev.push({ k: 'end', win, why }); };
+  const arrive = (g, n) => { const L = [{ own: g.own, n: g.n, k: g.k, mx: g.mx, pw: g.pw }]; if (g.inf) L.unshift({ own: g.own, n: g.inf, k: '', pw: 1 }); for (const s of L) { if (n.own === g.own) { land(n, s); W.ev.push({ k: 'in', i: n.i, own: g.own, n: Math.round(s.n) }); } else { s.r = Math.max(8, s.n * 1.5); s.from = g.path[g.leg]; n.sg.push(s); } } };
   W.step = dt => {
-    if (W.over) return; W.T += dt; W.boost[1] -= dt; W.boost[2] -= dt; W.cd[1] -= dt; W.cd[2] -= dt; // 札は 1まい つかうと つぎまで まつ(つづけて つかって すぐ おわらない ように)
-    for (const m of W.M) { m.t -= dt; if (m.t > 0) continue; const n = N[m.i]; if (m.k === 'heli') { if (N[m.src].own === m.own && n.own !== m.own) W.send([m.src], m.i, m.own, 'heli'); continue; } if (m.k === 'art') { W.art(m.i); continue; } const k = Math.min(n.t, Math.max(WAR.MISMIN, n.t * (1 - WAR.MIS))); n.t -= k; if (n.own) W.lost[n.own] += k; n.hit = 1; W.ev.push({ k: 'art', i: m.i, n: Math.round(k) }); }
+    if (W.over) return; W.T += dt; W.cd[1] -= dt; W.cd[2] -= dt; // 札は 1まい つかうと つぎまで まつ
+    for (const m of W.M) { m.t -= dt; if (m.t > 0) continue; const n = N[m.i]; if (m.k === 'heli') { if (N[m.src].own === m.own && n.own !== m.own) { N[m.src].u.push(W.mkU('heli', m.own)); W.send([m.src], m.i, m.own); } continue; } if (m.k === 'art') { W.art(m.i); continue; } const k = Math.min(n.t, Math.max(WAR.MISMIN, n.t * (1 - WAR.MIS))); n.t -= k; if (n.own) W.lost[n.own] += k; n.u.slice().forEach(u => hurtU(n, u, u.mx * 0.6)); n.hit = 1; W.ev.push({ k: 'art', i: m.i, n: Math.round(k) }); }
     W.M = W.M.filter(m => m.t > 0);
-    for (const n of N) { n.hit = Math.max(0, n.hit - dt * 3); if (n.own && !n.sg.length && n.t < W.full(n)) n.t = Math.min(W.full(n), n.t + W.grow(n) * dt); }
+    for (const n of N) {
+      n.hit = Math.max(0, n.hit - dt * 3); if (n.own && !n.sg.length && n.t < W.full(n)) n.t = Math.min(W.full(n), n.t + W.grow(n) * dt);
+      if (n.own && !n.sg.length && has(n, 'medic')) n.u.forEach(u => { u.hp = Math.min(u.mx, u.hp + WAR.MEDH * dt); });
+    }
     // とりで: となりの てきの 街を うつ(兵は 1より へらない = とりでだけでは 取れない)
     for (const n of N) if (n.fort && n.own && !W.fx.gun) for (const k of n.nb) { const m = N[k]; if (m.own !== 3 - n.own || m.t <= 1) continue; const d = Math.min(m.t - 1, WAR.GUN * dt); m.t -= d; W.lost[m.own] += d; if (Math.floor(W.T / 1.2) !== Math.floor((W.T - dt) / 1.2)) W.ev.push({ k: 'gun', i: n.i, to: k, own: n.own }); }
+    // 大砲: 3びょうごとに となりの てきの 街(なければ 白い 街)を うつ。戦車が いれば 戦車を ねらう
+    if (W.can('art')) for (const n of N) if (n.own) for (const u of n.u) if (u.k === 'art' && (u.cd -= dt) <= 0) {
+      const ms = n.nb.map(k => N[k]), t = ms.filter(m => m.own === 3 - n.own).sort((a, b) => has(b, 'tank') - has(a, 'tank') || b.t - a.t)[0] || ms.filter(m => !m.own && m.t > 2).sort((a, b) => b.t - a.t)[0];
+      if (!t) { u.cd = 0.5; continue; } u.cd = WAR.ARTCD; const lv = u.mx / UNIT.art.hp, tk = t.u.find(v => v.k === 'tank');
+      let d = 0; if (tk) { d = WAR.ARTTK * lv; hurtU(t, tk, d); } else { d = Math.min(Math.max(0, t.t - 1), WAR.ARTD * lv); t.t -= d; if (t.own) W.lost[t.own] += d; }
+      t.hit = 1; W.ev.push({ k: 'shell', i: n.i, to: t.i, own: n.own, n: Math.round(d), tk: !!tk });
+    }
     for (const g of W.G) g.p += dt / g.dur;
-    // 道の 上で 出会ったら ぶつかって 兵が へる
-    for (const g of W.G) if (g.n > 0 && !g.fly) for (const h of W.G) if (h.n > 0 && h.own !== g.own && g.own === 1 && !h.fly) {
+    // 道の 上で 出会ったら ぶつかって へる(戦車は 歩兵・騎兵の こうげきを 半分しか うけない)
+    for (const g of W.G) if (g.n > 0 && !g.fly && g.own === 1) for (const h of W.G) if (h.n > 0 && h.own === 2 && !h.fly) {
       const a = g.path[g.leg], b = g.path[g.leg + 1]; if (h.path[h.leg] !== b || h.path[h.leg + 1] !== a || g.p + h.p < 1) continue;
-      const m = Math.min(g.n * g.pw, h.n * h.pw); g.n -= m / g.pw; h.n -= m / h.pw; W.lost[1] += m / g.pw; W.lost[2] += m / h.pw; W.ev.push({ k: 'clash', a, b, p: Math.min(1, g.p), n: Math.round(m) });
+      const eg = g.n * g.pw / VS(h.k, g.k), eh = h.n * h.pw / VS(g.k, h.k), m = Math.min(eg, eh), lg = g.n * m / eg, lh = h.n * m / eh;
+      g.n -= lg; h.n -= lh; W.lost[1] += lg; W.lost[2] += lh; W.ev.push({ k: 'clash', a, b, p: Math.min(1, g.p), n: Math.round(lg + lh) });
     }
     for (const g of W.G) if (g.n > 0.5 && g.p >= 1) {
       const n = N[g.path[g.leg + 1]];
       if (n.own === g.own && g.leg + 2 < g.path.length) { g.leg++; setLeg(g); continue; }
-      if (n.own === g.own) { n.t += g.n; W.ev.push({ k: 'in', i: n.i, own: g.own, n: Math.round(g.n) }); } else n.sg.push({ own: g.own, n: g.n, pw: g.pw, r: Math.max(10, g.n * 1.5) });
-      g.n = 0;
+      arrive(g, n); g.n = 0; g.done = true;
     }
+    for (const g of W.G) if (g.n <= 0.5 && g.k && !g.done) { W.kill[g.own]++; W.ev.push({ k: 'kill', a: g.path[g.leg], b: g.path[g.leg + 1], p: Math.min(1, g.p), u: g.k, own: g.own }); }
     W.G = W.G.filter(g => g.n > 0.5);
-    // 着いた 兵と 守りの たたかい: 1人ずつ へって いく
+    // (歩兵と いっしょに せめると、歩兵が たてに なって 兵器は 半分しか へらない)
+    // 着いた 兵と 守りの たたかい: 歩兵から へって、歩兵が いなく なると 兵器が へる。ぜんぶ いなく なったら とれる
     for (const n of N) {
       for (const s of n.sg) {
-        if (s.own === n.own) { n.t += s.n; s.n = 0; continue; }
-        const d = Math.min(s.n, s.r * dt), f = s.pw * W.rush() / defOf(n); let used = d;
-        if (n.t <= d * f) used = n.t / f;
-        n.t -= used * f; s.n -= used; W.lost[s.own] += used; if (n.own) W.lost[n.own] += used * f; n.hit = 1;
-        W.ev.push({ k: 'hit', i: n.i, own: s.own });
-        if (n.t <= 0.001 && s.n > 0.01) { take(n, s.own, s.n); s.n = 0; }
+        if (s.own === n.own) { land(n, s); s.n = 0; continue; }
+        let d = Math.min(s.n, s.r * dt); const sh = s.k && n.sg.some(q => !q.k && q.own === s.own && q.n > 0.01) ? 2 : 1, f = sh * s.pw * W.rush() * (s.k === 'horse' && !n.own ? WAR.NEU : 1) / defOf(n);
+        const gun = s.k === 'horse' && n.u.find(v => v.k === 'art'); // 騎兵は 歩兵を ぬけて まっすぐ 大砲へ
+        if (gun) { const m = f * VS('horse', 'art'), u = Math.min(d, gun.hp / m); s.n -= u; d -= u; W.lost[s.own] += u; hurtU(n, gun, u * m); }
+        if (n.t > 0.001) { const u = Math.min(d, n.t / f); n.t -= u * f; s.n -= u; d -= u; W.lost[s.own] += u; if (n.own) W.lost[n.own] += u * f; }
+        while (d > 1e-6 && n.t <= 0.001 && n.u.length) { n.u.sort((a, b) => (b.k === 'tank') - (a.k === 'tank')); const v = n.u[0], m = f * VS(s.k, v.k), u = Math.min(d, v.hp / m); s.n -= u; d -= u; W.lost[s.own] += u; hurtU(n, v, u * m); }
+        n.hit = 1; W.ev.push({ k: 'hit', i: n.i, own: s.own });
+        if (s.k && s.n <= 0.01 && (n.t > 0.001 || n.u.length)) { W.kill[s.own]++; W.ev.push({ k: 'kill', i: n.i, u: s.k, own: s.own }); }
+        if (n.t <= 0.001 && !n.u.length && s.n > 0.01) { take(n, s); s.n = 0; }
       }
       n.sg = n.sg.filter(s => s.n > 0.01);
     }
@@ -724,42 +760,57 @@ function makeWar(opt) {
     if (W.T >= WAR.TMAX) end(opt.defend ? true : W.count(1) > W.count(2) || (W.count(1) === W.count(2) && W.sum(1) > W.sum(2)), 'time');
   };
   // ---- てき(と 自動対戦の 自分)の 考え方
-  // aim: 手うすな 街を ねらって、かてる 数だけ 近くの 街から まとめて 送る。かてる 所が なければ 前の 街へ 兵を よせる
-  // o.w = 特別な 街を どれだけ ほしがるか、o.kind = つかう 札(tank/horse/heli)
+  // plan: 手うすな 街を ねらって、かてる 数だけ 近くの 街から まとめて 送る
+  // o.w = 特別な 街を どれだけ ほしがるか / o.side = 'neu'(白い 街だけ) 'me'(あいての 街だけ) / o.ex = つかわない 街 / o.not = ねらわない 街 / o.low = 兵の 少ない 街を とくに ねらう
+  const power = (m, n) => Math.floor(m.t / 2) + m.u.filter(u => UNIT[u.k].go).reduce((s, u) => s + u.hp * UNIT[u.k].pw * (u.k === 'horse' && !n.own ? WAR.NEU : 1) * (n.u.length ? 1 / VS(u.k, n.u[0].k) * VS('', n.u[0].k) : 1), 0);
   W.plan = (own, o = {}) => {
-    let best = null; const K = o.kind || '', air = !W.fx.fly && (K === 'heli' || N.some(m => m.own === own && m.sp === 'air' && m.t >= 6)), w = o.w == null ? 0.5 : o.w;
+    let best = null; const w = o.w == null ? 0.5 : o.w;
     for (const n of N) {
-      if (n.own === own) continue;
-      if (!air && !n.nb.some(k => N[k].own === own)) continue;
+      if (n.own === own || o.side === 'neu' && n.own || o.side === 'me' && n.own !== 3 - own || o.not === n.i) continue;
       if (o.only && !o.only.has(n.i)) continue;
-      const src = N.filter(m => m.own === own && m.t >= Math.max(6, (o.hold || 0) * 2) && !(o.stay && m.cap && m.t < 34)).map(m => ({ i: m.i, t: m.t, r: K === 'heli' ? [m.i, n.i] : W.route(m.i, n.i, own) || (m.sp === 'air' && !W.fx.fly ? [m.i, n.i] : null) })).filter(m => m.r && m.r.length <= 4).sort((a, b) => a.r.length - b.r.length || b.t - a.t); if (!src.length) continue;
-      const inc = W.G.filter(g => g.own === own && g.path[g.path.length - 1] === n.i).reduce((s, g) => s + g.n * g.pw, 0) + n.sg.filter(s => s.own === own).reduce((s, g) => s + g.n * g.pw, 0);
-      const need = ((n.t + W.grow(n) * 3) * defOf(n) / W.rush() + 2 - inc) / (K === 'tank' ? WAR.TANK : 1); if (need <= 0) continue;
-      let sum = 0; const use = []; for (const m of src) { sum += Math.floor(K === 'horse' ? m.t - 1 : m.t / 2); use.push(m.i); if (sum > need) break; }
+      const src = N.filter(m => m.own === own && !(o.ex && o.ex.has(m.i)) && (m.t >= Math.max(6, (o.hold || 0) * 2) || m.u.some(u => UNIT[u.k].go)) && !(o.stay && m.cap && m.t < 34)).map(m => ({ m, i: m.i, r: !W.fx.fly && (has(m, 'heli') || m.sp === 'air') ? [m.i, n.i] : W.route(m.i, n.i, own) })).filter(m => m.r && m.r.length <= 4).sort((a, b) => a.r.length - b.r.length || b.m.t - a.m.t); if (!src.length) continue;
+      const inc = W.G.filter(g => g.own === own && g.path[g.path.length - 1] === n.i).reduce((s, g) => s + g.n * g.pw + g.inf, 0) + n.sg.filter(s => s.own === own).reduce((s, g) => s + g.n * g.pw, 0);
+      const need = ((n.t + W.uDef(n) + W.grow(n) * 3) * defOf(n) / W.rush() + 2) * (o.loose || 1) - inc; if (need <= 0) continue;
+      let sum = 0; const use = []; for (const m of src) { sum += power(m.m, n); use.push(m.i); if (sum > need) break; }
       if (sum <= need) continue;
-      const v = (WAR.GROW[n.s] * 10 + (n.own ? 4 : 0) + (n.cap || n.base ? (o.cap == null ? 30 : o.cap) : 0) + (n.sp ? 14 * w : 0)) / (need + 4); if (!best || v > best.v) best = { v, use, dst: n.i };
+      const v = (WAR.GROW[n.s] * 10 + (n.own ? 4 : 0) + (n.cap || n.base ? (o.cap == null ? 30 : o.cap) : 0) + (n.sp ? 14 * w : 0) + (o.low && n.own && n.t < 10 ? 12 : 0)) / (need + 4); if (!best || v > best.v) best = { v, use, dst: n.i };
     }
     return best;
   };
   W.aim = (own, o) => {
+    for (const m of N) if (m.own === own && has(m, 'horse')) { const t = m.nb.map(k => N[k]).find(n => n.own === 3 - own && has(n, 'art')); if (t) { W.send([m.i], t.i, own); return true; } } // 騎兵で 大砲を ねらう
     const best = W.plan(own, o); if (best) { W.send(best.use, best.dst, own); return true; }
+    if (o && o.side) return false;
     const front = n => n.nb.some(k => N[k].own !== own), back = N.filter(n => n.own === own && n.t > 12 && !front(n)).sort((a, b) => b.t - a.t)[0];
     if (back) { const f = N.filter(n => n.own === own && front(n)).map(n => ({ n, r: W.route(back.i, n.i, own) })).filter(o => o.r).sort((a, b) => a.r.length - b.r.length)[0]; if (f) { W.send([back.i], f.n.i, own); return true; } }
     return false;
   };
-  // 札を いつ どこに つかうか(自動対戦と、のちの てきの 札)。つかったら true
+  // 2か所から 同時に せめる
+  W.pincer = own => {
+    const op = 3 - own, def = n => n.t + W.uDef(n), L = []; // p=あいての 街へ、q=もう 1か所(あいてか 白い 街)へ
+    for (const m of N) if (m.own === own && m.t >= 6) for (const k of m.nb) { const n = N[k]; if (n.own !== own && power(m, n) > def(n) * (n.own ? 0.5 : 0.8)) L.push({ m, t: n, v: (n.own === op ? 20 : 0) + power(m, n) - def(n) }); }
+    L.sort((x, y) => y.v - x.v); const p = L.find(o => o.t.own === op), q = p && L.find(o => o.t !== p.t && o.m !== p.m); if (!q) return false;
+    W.send([p.m.i], p.t.i, own); W.send([q.m.i], q.t.i, own); if (own === 2) W.es.two++; W.ev.push({ k: 'two', own, a: p.t.i, b: q.t.i }); return true;
+  };
+  // 札を いつ どこに つかうか(自動対戦の 自分と、てき)。つかったら true
+  const dist = (from, to) => { const D = { [from]: 0 }, q = [from]; while (q.length) { const k = q.shift(); for (const m of N[k].nb) if (!(m in D)) { D[m] = D[k] + 1; q.push(m); } } return D[to] == null ? 9 : D[to]; };
   W.think = (k, own) => {
     if (W.cd[own] > 0 || !W.can(k)) return false;
-    const foeN = N.filter(n => n.own === 3 - own && n.nb.some(j => N[j].own === own)).sort((a, b) => b.t - a.t)[0], goal = defendCap(own);
-    if (k === 'tank' || k === 'horse' || k === 'heli') { const p = W.plan(own, { kind: k }); if (!p) return false; const n = N[p.dst]; if (!(n.cap || n.base || (n.sp && n.own) || W.T > 35)) return false; return !!W.send(p.use, p.dst, own, k); }
-    if (k === 'art' || k === 'missile') { const t = goal && goal.nb.some(j => N[j].own === own) && goal.t > 14 ? goal : foeN; return !!t && t.t > 18 && W.card(k, own, t.i); }
-    const mine = N.filter(n => n.own === own && n.nb.some(j => N[j].own !== own)).sort((a, b) => a.t - b.t);
-    if (k === 'medic') { const n = mine.filter(n => n.nb.some(j => N[j].own === 3 - own))[0]; return !!n && W.card(k, own, n.i); }
-    if (k === 'eng') { const n = mine.filter(n => !n.fort && n.nb.some(j => N[j].own === 3 - own)).sort((a, b) => (b.base || b.cap || b.sp ? 1 : 0) - (a.base || a.cap || a.sp ? 1 : 0))[0]; return !!n && W.card(k, own, n.i); }
-    return k === 'supply' && (W.count(own) >= 4 || W.T > 22) && W.card(k, own);
+    const op = 3 - own, goal = own === foe ? N.find(n => n.own === atk && n.base) || N.find(n => n.own === atk) : N[capI], mine = N.filter(n => n.own === own);
+    const foeAdj = n => n.nb.filter(j => N[j].own === op).length, neuAdj = n => n.nb.filter(j => !N[j].own).length, front = mine.filter(n => foeAdj(n) + neuAdj(n) > 0);
+    const near = n => goal ? -dist(n.i, goal.i) : 0, pick = (L, f) => L.slice().sort((a, b) => f(b) - f(a))[0];
+    let n = null;
+    if (k === 'tank') n = pick(front.length ? front : mine, m => m.t + near(m) * 4 + foeAdj(m) * 3);
+    else if (k === 'horse') n = pick(front.length ? front : mine, m => m.nb.reduce((s, j) => s + (!N[j].own ? 12 - N[j].t : N[j].own === op && has(N[j], 'art') ? 30 : 0), 0) + near(m));
+    else if (k === 'heli') n = pick(mine, m => m.t);
+    else if (k === 'art') { const L = mine.filter(m => foeAdj(m)); n = L.length ? pick(L, m => m.nb.reduce((s, j) => s + (N[j].own === op ? N[j].t + W.uDef(N[j]) * 2 : 0), 0)) : pick(front, m => neuAdj(m)); }
+    else if (k === 'medic') n = pick(front.length ? front : mine, m => foeAdj(m) * 5 + m.u.length * 3 + m.t * 0.1);
+    else if (k === 'supply') n = pick(mine, m => m.nb.filter(j => N[j].own === own).length * 2 - foeAdj(m) * 3 + (m.sp === 'fac' ? 3 : 0));
+    else if (k === 'eng') n = pick(mine.filter(m => !m.fort && foeAdj(m)), m => (m.base || m.cap || m.sp ? 10 : 0) + foeAdj(m));
+    else if (k === 'missile') { const t = goal && goal.own === op && goal.nb.some(j => N[j].own === own) && goal.t > 14 ? goal : pick(N.filter(m => m.own === op && m.nb.some(j => N[j].own === own)), m => m.t + W.uDef(m)); return !!t && t.t + W.uDef(t) > 16 && W.card(k, own, t.i); }
+    return !!n && W.card(k, own, n.i);
   };
-  const defendCap = own => N.find(n => (n.cap || n.base) && n.own === 3 - own);
-  W.random = own => { const s = N.filter(n => n.own === own && n.t >= 2); if (!s.length) return; const a = s[Math.floor(rnd() * s.length)]; W.send([a.i], a.nb[Math.floor(rnd() * a.nb.length)], own); };
+  W.random = own => { const s = N.filter(n => n.own === own && (n.t >= 2 || n.u.some(u => UNIT[u.k].go))); if (!s.length) return; const a = s[Math.floor(rnd() * s.length)]; W.send([a.i], a.nb[Math.floor(rnd() * a.nb.length)], own); };
   // 大国の 札: 1.5びょう前に ねらう 街が わかる(兵を 外へ 送れば よけられる)
   let bossT = BOSS.first, bossN = 0;
   const bossCard = dt => {
@@ -769,27 +820,44 @@ function makeWar(opt) {
     else if (W.can('art')) { const t = own.slice().sort((a, b) => b.t - a.t)[0]; if (t.t >= 14) m = { k: 'art', i: t.i }; }
     if (!m) { bossT = 3; return; } bossN++; bossT = BOSS.every[opt.boss] * (opt.ease ? 1.3 : 1); Object.assign(m, { own: 2, t: warn }); W.M.push(m); W.ev.push({ k: 'warn', i: m.i, c: m.k });
   };
-  let next = 5 - (opt.lvl || 0) * 0.7;
-  let peek = 8;
+  // てきの 動き: 白い 街も とりに 行く(陣とり)・手うすな 街を 横から・ときどき 2か所から 同時に。性格で ちがう
+  //   🔥どんどん: あいての 街を どんどん せめる / 🐢こもる: 白い 街を ひろげて 首都は かたく、後半に おしよせる / 👀手うす: 兵の 少ない 街を すぐ つき、2か所から はさむ
+  const L = opt.lvl || 0, eu = (opt.eu || []).filter(k => W.can(k));
+  let next = 2.5 - L * 0.3, peek = 6, depT = 12 - L;
   W.enemy = dt => {
     bossCard(dt);
+    if (eu.length && (depT -= dt) <= 0) { if (W.think(eu[0], 2)) { eu.shift(); depT = (12 - L * 2) * (opt.ease ? 1.3 : 1); } else depT = 1; } // てきの 兵器は すこしずつ 出てくる
     if (pers === 'sly' && (peek -= dt) < 0) { // からに なった 街を すぐ ねらう
-      peek = (2.6 - 0.4 * (opt.lvl || 0)) * (opt.ease ? 1.6 : 1); const t = N.filter(n => n.own === 1 && n.t < 8 && !W.G.some(g => g.own === 2 && g.path[g.path.length - 1] === n.i)).sort((a, b) => a.t - b.t);
-      for (const n of t) { const s = n.nb.map(k => N[k]).filter(m => m.own === 2 && Math.floor(m.t / 2) > n.t + 3).sort((a, b) => b.t - a.t)[0]; if (s) { W.send([s.i], n.i, 2); break; } }
+      peek = (2.6 - 0.4 * L) * (opt.ease ? 1.6 : 1); const t = N.filter(n => n.own === 1 && n.t + W.uDef(n) < 8 && !W.G.some(g => g.own === 2 && g.path[g.path.length - 1] === n.i)).sort((a, b) => a.t - b.t);
+      for (const n of t) { const s = n.nb.map(k => N[k]).filter(m => m.own === 2 && Math.floor(m.t / 2) > n.t + W.uDef(n) + 3).sort((a, b) => b.t - a.t)[0]; if (s) { W.send([s.i], n.i, 2); break; } }
     }
-    next -= dt; if (next > 0) return; const L = opt.lvl || 0; next = (6.4 - 1.15 * L) * (opt.ease ? EASE.slow : 1) * ({ rush: 0.65, keep: 0.95, sly: 1.6 }[pers] || 1) * (0.8 + rnd() * 0.4); if (rnd() < 0.42 + 0.16 * L + (pers === 'rush' ? 0.25 : 0)) W.aim(2, { w: L > 1 ? 1 : 0.4, stay: pers === 'keep' }); else if (rnd() < 0.5) W.random(2); };
+    next -= dt; if (next > 0) return;
+    next = (5.6 - 0.95 * L) * (opt.ease ? EASE.slow : 1) * ({ rush: 0.75, keep: 1.05, sly: 1 }[pers] || 1) * (0.8 + rnd() * 0.4);
+    const keep = pers === 'keep', late = W.T > 45 || W.count(0) === 0 && W.T > 30, neuLeft = N.some(n => !n.own), go = (side, o) => W.aim(2, Object.assign({ side, w: L > 1 ? 1 : 0.4 }, o));
+    // 2か所から 同時に(👀は よく、🔥は ときどき)
+    if ((pers === 'sly' || pers === 'rush' || L >= 0.6) && W.T > 8 && rnd() < (pers === 'sly' ? 0.6 : pers === 'rush' ? 0.25 : 0.12) + 0.08 * L && W.pincer(2)) return;
+    if (pers === 'rush') { if (go('me', { cap: 40 }) || neuLeft && go('neu')) return; } // 🔥 自分の 街へ まっすぐ
+    else if (keep && !late) { if (neuLeft && go('neu', { stay: true })) return; if (rnd() < 0.5) W.aim(2, { side: 'neu', stay: true, loose: 0.8 }); return; } // 🐢 前半は 白い 街だけ。首都は かたく
+    else if (keep) { if (go('me', { stay: false, cap: 40 }) || go('me', { loose: 0.8 })) return; } // 🐢 後半に いっきに おしよせる
+    else if (pers === 'sly') { if (go('me', { low: true }) && rnd() < 0.7) return; if (neuLeft && go('neu')) return; } // 👀 兵の 少ない 街を つく
+    else { if (neuLeft && rnd() < 0.75 && go('neu')) return; if (go('me')) return; if (neuLeft && go('neu')) return; }
+    if (!W.aim(2, { w: 0.4, stay: keep && !late }) && rnd() < 0.3) W.random(2);
+  };
   return W;
 }
 // 「やさしい」: 自分の 始めの 兵が 多い・白い 街の 兵が 少ない・てきが ゆっくり
-const EASE = { adv: 1.1, slow: 1.15, grow: 0.9 };
+const EASE = { adv: 1.25, slow: 1.7, grow: 0.8 };
 // この国の バトルの むずかしさ(てきの かしこさ・始めの 街の 数・自分の 始めの 兵)
 // おなじ 国に 3回 つづけて 負けたら、おうえんの 兵が すこしずつ ふえる(行きどまりに ならない ように)
-const helpOf = (c, defend) => defend ? 0 : clamp((((G().fail || {})[c] || 0) - 2) * 0.12, 0, 1.2);
+const helpOf = (c, defend) => defend ? 0 : clamp((((G().fail || {})[c] || 0) - 2) * 0.15, 0, 3);
 function warSetup(c, f, defend) {
   const g = G(), h = defend ? 0 : g.hurt[c] || 0, r = myValue() / Math.max(1, f.V), t = BY[f.owner].tier;
-  const lvl = clamp([0, 0.8, 1.4][t - 1] + (BY[c].rank > 0.6 ? 0.3 : 0) + [-0.5, 0.1, 0.8][g.diff] + Math.min(0.8, myCount() / 75) - h * 1.5, 0, 3);
+  const lvl = clamp([0, 0.8, 1.4][t - 1] + (BY[c].rank > 0.6 ? 0.3 : 0) - helpOf(c, defend) * 0.8 + [-0.5, 0.1, 0.8][g.diff] + Math.min(0.8, myCount() / 75) - h * 1.5, 0, 3);
   const n = myCount(); // 新しい ことは すこしずつ: 2か国めから 特別な 街、5か国から 性格、8か国から 天気(wxOf)
-  return { c, lvl, noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) + helpOf(c, defend) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
+  const eu = defend ? ['tank'] : n < 3 ? [] : t === 3 ? ['tank', 'art', 'heli', 'tank'] : t === 2 ? ['tank', 'art'] : lvl < 0.7 ? ['tank'] : ['tank', 'art'];
+  eu.length = Math.max(0, eu.length - Math.floor(helpOf(c, defend) / 0.3) - (g.diff === 0 && t > 1 ? 1 : 0)); // 負けが つづくと てきの 兵器も へる
+  const no = (WXFX[(wxOf(c) || {}).k] || {}).no || [];
+  return { c, lvl, eu: eu.filter(k => !no.includes(k)), ulv: Object.assign({}, g.lv), elv: 1 + Math.floor(lvl / 1.3), noSpot: n < 2, pers: n < 5 ? '' : defend ? 'rush' : persOf(c), wx: (wxOf(c) || {}).k, ease: g.diff === 0, hurt: h, boss: !defend && t >= 2 && f.owner === c ? t - 1 : 0, more: defend ? 1 : t >= 2 ? 1 : 0, defend, defMul: f.defMul || 1, adv: clamp(Math.pow(r, 0.2), 0.85, 1.25) * (1 + h * 0.6) + helpOf(c, defend) }; // h: まえに 負けた 国は てきが へっている(つづけて 負けても いつかは かてる)
 }
 
 // ---------- 兵・戦車の 絵(自作。キャンバスに 図形で 描く)と バトルの 画面
@@ -1144,6 +1212,10 @@ function battleScreen(opt) {
         if (N[e.i].sp && e.own === 1) { const s = SPOT[N[e.i].sp]; say(`${s.icon} ${s.name}を とった! ${s.say}`); }
       } else if (e.k === 'cap2') { fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 1, c: '#ffd23e' }); word(q[0], q[1] - R - 16, '＋' + e.n, '#ffe27a'); shake = 0.5; SE.play('perfect'); say('🏰 のこりの 兵が あつまった! 2つ目の 首都も とろう'); big2('首都を とった!<small>てきの 首都が うつった。もう ひとつ!</small>'); }
       else if (e.k === 'warn') { SE.play('ng'); word(q[0], q[1] - R - 26, '⚠️', '#fff'); say(e.c === 'art' ? '⚠️ 大砲が ねらっている! 兵を 外へ 送って よけよう' : '⚠️ ヘリが 来る! その 街に 兵を あつめよう'); }
+      else if (e.k === 'dep') { const nm = UNITS[e.u].name; fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.7, c: e.own === 1 ? '#39e07a' : FOE }); word(q[0], q[1] - R - 16, nm + (e.own === 1 ? ' 出撃!' : 'が 出た'), e.own === 1 ? '#c8ffd8' : '#ffd0d0'); if (e.own === 1) { SE.play('ok'); say(`${nm}が 街に のこった。${UNIT[e.u].go ? 'なぞると いっしょに 進む' : e.u === 'art' ? 'となりの てきを うちつづける' : 'この 街の 兵が はやく ふえる'}`); } else { SE.play('ng'); say(`⚠️ てきの ${nm}が 出た! ${e.u === 'tank' ? '大砲が つよい' : e.u === 'art' ? '騎兵で たおそう' : '気をつけて'}`); } }
+      else if (e.k === 'kill') { const x = q ? q[0] : P[e.a][0] + (P[e.b][0] - P[e.a][0]) * e.p, y = q ? q[1] : P[e.a][1] + (P[e.b][1] - P[e.a][1]) * e.p; { puff(x, y, 12, '#555'); word(x, y - 14, UNITS[e.u].name + (e.own === 1 ? 'が やられた' : 'を たおした!'), e.own === 1 ? '#cfd8ff' : '#ffe27a'); BSE.boom(false); if (e.own === 2) SE.play('star'); } }
+      else if (e.k === 'shell') { const b = P[e.to]; fx.push({ k: 'b', x: q[0], y: q[1] - R * 0.5, x2: b[0], y2: b[1], t: 0, T: 0.5, c: e.own === 1 ? col.main : FOE, big: true, hit: () => { puff(b[0], b[1], 8, '#ff8a3a'); if (e.n > 0) word(b[0], b[1] - R - 12, (e.tk ? '戦車に ' : '') + '-' + e.n, '#fff'); BSE.boom(false); } }); }
+      else if (e.k === 'two') { if (e.own === 2) { say('⚠️ てきが 2か所から 同時に せめてきた!'); SE.play('ng'); [e.a, e.b].forEach(i => fx.push({ k: 'r', x: P[i][0], y: P[i][1], t: 0, T: 0.9, c: '#ff3b2f' })); } }
       else if (e.k === 'gun') { const b = P[e.to]; fx.push({ k: 'b', x: q[0], y: q[1] - R * 0.6, x2: b[0], y2: b[1], t: 0, T: 0.45, c: e.own === 1 ? col.main : FOE }); }
       else if (e.k === 'medic') { word(q[0], q[1] - R - 14, '＋' + e.n, '#9dffb0'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: '#39c46a' }); SE.play('ok'); }
       else if (e.k === 'fort') { word(q[0], q[1] - R - 14, '🛡️ とりで!', '#fff'); fx.push({ k: 'r', x: q[0], y: q[1], t: 0, T: 0.6, c: SPOT.fort.col }); SE.play('star'); }
@@ -1172,15 +1244,15 @@ function battleScreen(opt) {
   const kind = () => armed >= 0 ? cards[armed] : '', tg = () => armed >= 0 ? CARD[cards[armed]].tg : '';
   const spend = () => { used.push(armed); armed = -1; cardsUI(); };
   const order = (src, dst) => {
-    const k = tg() === 'send' ? kind() : '', s = src.filter(i => i !== dst && N[i].own === 1);
-    if (W.send(s, dst, 1, k)) { if (k) spend(); return; }
-    SE.play('ng'); say(s.some(i => N[i].t < 2) ? '兵が 足りない。すこし まとう' : 'そこへは まだ 行けない。となりの 街から じゅんばんに');
+    const s = src.filter(i => i !== dst && N[i].own === 1);
+    if (W.send(s, dst, 1)) return;
+    SE.play('ng'); say(s.some(i => N[i].t < 2 && !N[i].u.length) ? '兵が 足りない。すこし まとう' : 'そこへは まだ 行けない。となりの 街から じゅんばんに');
   };
   cv.addEventListener('pointerdown', e => {
     if (W.over || paused || drag) return; const [x, y] = pos(e), i = at(x, y, 16);
     if (tg() === 'foe' || tg() === 'own') {
       if (i < 0) return; if (W.card(kind(), 1, i)) { spend(); return; }
-      SE.play('ng'); say(tg() === 'foe' ? 'てきの 街か 白い 街を えらんでね' : N[i].own === 1 ? 'そこは もう とりでに なっている' : '自分の 色の 街を えらんでね'); return;
+      SE.play('ng'); say(tg() === 'foe' ? 'てきの 街か 白い 街を えらんでね' : N[i].own === 1 ? 'そこは もう とりでに なっている' : `${UNITS[kind()].name}は 自分の 色の 街に 出してね`); return;
     }
     if (i < 0) { sel = -1; return; }
     if (sel >= 0 && sel !== i && N[sel].own === 1) { order([sel], i); sel = -1; return; }
@@ -1207,7 +1279,7 @@ function battleScreen(opt) {
   function cardsUI() { cbs.forEach((b, i) => { b.classList.toggle('on', armed === i); b.disabled = used.includes(i); }); cdKey = -1; }
   let cdKey = -1; // つぎの 札を つかえるまでの びょう
   function cdUI() { const s = W.over ? 0 : Math.max(0, Math.ceil(W.cd[1])); if (s === cdKey) return; if (!s && cdKey > 0 && used.length < cards.length) SE.play('select'); cdKey = s; cbs.forEach((b, i) => { const e = b.querySelector('.wcd'); const ng = !W.can(cards[i]); e.hidden = !(s || ng) || used.includes(i); e.textContent = ng ? wx.icon + '✕' : s; }); }
-  cbs.forEach((b, i) => { b.onclick = () => { if (W.over || used.includes(i)) return; if (!W.can(cards[i])) { SE.play('ng'); say(`${wx.name}で ${UNITS[cards[i]].name}は つかえない`); return; } if (W.cd[1] > 0) { SE.play('ng'); say(`札は あと ${Math.ceil(W.cd[1])}びょうで つかえる`); return; } if (CARD[cards[i]].tg === 'now') { if (W.card(cards[i], 1)) { armed = i; spend(); } return; } armed = armed === i ? -1 : i; sel = -1; sayT = 0; SE.play('ok'); cardsUI(); }; });
+  cbs.forEach((b, i) => { b.onclick = () => { if (W.over || used.includes(i)) return; if (!W.can(cards[i])) { SE.play('ng'); say(`${wx.name}で ${UNITS[cards[i]].name}は つかえない`); return; } if (W.cd[1] > 0) { SE.play('ng'); say(`札は あと ${Math.ceil(W.cd[1])}びょうで つかえる`); return; } armed = armed === i ? -1 : i; sel = -1; sayT = 0; SE.play('ok'); cardsUI(); }; });
   $('#quit').onclick = async () => {
     if (W.over || paused) return; paused = true;
     const y = await ask('<b>にげる?</b><p class="kn">兵は みんな もどってくるよ</p>', 'にげる', 'たたかう'); paused = false;
@@ -1217,7 +1289,7 @@ function battleScreen(opt) {
   function hint() {
     if (sayT > 0) return;
     const spt = N.filter(n => n.sp && n.own !== 1), sn = spt.length && SPOT[spt[Math.floor(W.T / 4) % spt.length].sp];
-    const t = wx && W.T < 4 ? `${wx.icon} ${wx.name}: ${wx.say}` : armed >= 0 ? CARD[cards[armed]].how : sel >= 0 ? 'つぎに 行き先の 街を タップ' : !everSent ? '👆 光る 街から となりの 街へ ゆびで なぞろう'
+    const t = wx && W.T < 4 ? `${wx.icon} ${wx.name}: ${wx.say}` : armed >= 0 ? CARD[cards[armed]].how : !W.over && W.T > 4 && used.length === 0 && cards.some(c => UNIT[c]) && W.cd[1] <= 0 && W.T < 20 ? '🎴 札を えらんで 自分の 街に 出そう' : sel >= 0 ? 'つぎに 行き先の 街を タップ' : !everSent ? '👆 光る 街から となりの 街へ ゆびで なぞろう'
       : W.T > WAR.RUSH ? '🔥 ラストスパート! せめる 力が どんどん 上がる' : defend ? '🏰 首都を まもって、てきの 🚩きちを とろう' : W.T < 14 ? '数字より 多い 兵が 着くと 街が とれる' : W.T < 26 && sn ? `${sn.icon} ${sn.name}を とると、${sn.say}` : '🏰 てきの 首都を とれば 勝ち!';
     if (t !== hintKey) $('#whint').textContent = hintKey = t;
   }
@@ -1254,7 +1326,7 @@ function battleScreen(opt) {
     roads(); if (wx) sky(T); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tgt = drag && drag.moved ? drag.over : -1;
     if (drag && drag.moved) { const q = tgt >= 0 ? P[tgt] : [drag.x, drag.y]; for (const i of drag.src) if (i !== tgt) { ctx.lineWidth = 9; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = col.main; ctx.stroke(); } }
-    N.forEach((n, i) => label(n, P[i])); for (const g of W.G) march(g, T); N.forEach((n, i) => city(n, i, T, tgt)); for (const g of W.G) tagOf(g); for (const m of W.M) missile(m, T);
+    N.forEach((n, i) => label(n, P[i])); for (const g of W.G) if (!g.k) march(g, T); for (const g of W.G) if (g.k) march(g, T); N.forEach((n, i) => city(n, i, T, tgt)); N.forEach((n, i) => { unitsOf(n, i); n.sg.forEach((s, k) => fightAt(s, i, k, T)); }); for (const g of W.G) tagOf(g); for (const m of W.M) missile(m, T);
     if (!everSent && !drag && W.T > 0.6) demo(T);
     effects(dt);
   }
@@ -1264,14 +1336,26 @@ function battleScreen(opt) {
     ctx.setLineDash([]);
   }
   const radius = n => R * (n.s === 3 ? 1.12 : n.s === 2 ? 1 : 0.9);
+  const flies = n => !W.fx.fly && (n.sp === 'air' || n.u.some(u => u.k === 'heli'));
+  const hpBar = (x, y, w, p, c) => { ctx.fillStyle = 'rgba(20,25,35,.75)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); ctx.fillStyle = p > 0.5 ? c : p > 0.25 ? '#ffb020' : '#ff4530'; ctx.fillRect(x - w / 2, y, Math.max(1, w * p), 3); };
+  function fightAt(s, i, k, T) { // 街を せめている さいちゅうの 兵(来た ほうの そばに 立つ)
+    if (s.n <= 0.01) return; const q = P[i], z = P[s.from == null ? i : s.from], L = Math.hypot(z[0] - q[0], z[1] - q[1]) || 1, d = R + 15, sd = (s.k ? 13 : -9) + k * 3, ux = (z[0] - q[0]) / L, uy = (z[1] - q[1]) / L, x = q[0] + ux * d - uy * sd, y = q[1] + uy * d + ux * sd - Math.abs(Math.sin(T * 14 + k)) * 3;
+    drawSpr(ctx, s.k || 'inf', s.own === 1 ? colKey(col) : 'enemy', x, y + 10, s.k ? 0.75 : 0.5, ux > 0 ? -1 : 1); if (s.k) hpBar(x, y + 13, 26, s.n / (s.mx || s.n), '#39d06a');
+  }
+  function unitsOf(n, i) { // 街に いる 兵器(左右に 小さな 絵と 体力)
+    if (!n.u.length || W.fx.hide && n.own !== 1 && !W.over && !n.nb.some(k => N[k].own === 1)) return;
+    const q = P[i], r = radius(n), s = Math.max(14, R * 0.8), key = n.own === 1 ? colKey(col) : 'enemy', c = n.own === 1 ? col.main : FOE, L = n.u.slice(0, 4);
+    L.forEach((u, k) => { const side = k % 2 ? 1 : -1, x = clamp(q[0] + side * (r + s * 0.72), s + 2, vw - s - 2), y = q[1] + r * 0.4 - Math.floor(k / 2) * (s * 2.05); dot(x, y + 1.5, s + 1.5, 'rgba(0,0,0,.3)'); dot(x, y, s + 1.5, c); dot(x, y, s, '#fff'); const im = SPR[u.k] && SPR[u.k][key], H = SPR_SRC[u.k] && SPR_SRC[u.k].h; if (im) drawSpr(ctx, u.k, key, x, y, Math.min(s * 1.65 / H, s * 1.9 * im.height / (im.width * H)), 1, 0, 1, true); hpBar(x, y + s + 1, s * 1.6, u.hp / u.mx, '#39d06a'); });
+    if (n.u.length > 4) txt('+' + (n.u.length - 4), q[0] + r + s, q[1] - r * 0.6, 11, '#fff', '#222');
+  }
   function city(n, i, T, tgt) {
     const q = P[i], big = n.cap || n.base, r = radius(n), pulse = 0.5 + 0.5 * Math.sin(T * 5), jx = n.hit > 0 && !W.over ? (Math.random() - 0.5) * 5 : 0;
-    const pick = drag && drag.src.includes(i) || sel === i, aim = tgt === i && !(drag.src.length === 1 && drag.src[0] === i), artT = tg() === 'foe' && n.own !== 1, ownT = tg() === 'own' && n.own === 1 && !(kind() === 'eng' && n.fort), flyT = n.own !== 1 && (kind() === 'heli' && tgt < 0 || (drag && N[drag.src[0]].sp === 'air' || sel >= 0 && N[sel].sp === 'air')), first = !everSent && n.own === 1;
+    const pick = drag && drag.src.includes(i) || sel === i, aim = tgt === i && !(drag.src.length === 1 && drag.src[0] === i), artT = tg() === 'foe' && n.own !== 1, ownT = tg() === 'own' && n.own === 1 && !(kind() === 'eng' && n.fort), flyT = n.own !== 1 && (drag && flies(N[drag.src[0]]) || sel >= 0 && flies(N[sel])), first = !everSent && n.own === 1;
     if (flyT && !aim) { ctx.lineWidth = 3; ctx.strokeStyle = `rgba(255,255,255,${0.4 + pulse * 0.6})`; ctx.beginPath(); ctx.arc(q[0], q[1], r + 6 + pulse * 3, 0, 7); ctx.stroke(); }
     if (ownT) dot(q[0], q[1], r + 8 + pulse * 4, `rgba(70,220,120,${0.45 + pulse * 0.45})`);
     if (aim || artT) dot(q[0], q[1], r + 8 + pulse * 4, `rgba(255,80,50,${0.35 + pulse * 0.35})`); else if (pick || first) dot(q[0], q[1], r + 8 + pulse * 4, `rgba(255,226,90,${0.45 + pulse * 0.45})`);
     const x = q[0] + jx, sp = n.sp ? SPOT[n.sp] : n.fort ? SPOT.fort : null;
-    if (W.boost[n.own] > 0 && n.own) { ctx.lineWidth = 3; ctx.strokeStyle = '#39e07a'; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 20; ctx.beginPath(); ctx.arc(x, q[1], r + 8, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if (n.own && (n.u.some(u => u.k === 'supply') || n.nb.some(k => N[k].own === n.own && N[k].u.some(u => u.k === 'supply')))) { ctx.lineWidth = 3; ctx.strokeStyle = '#39e07a'; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -T * 20; ctx.beginPath(); ctx.arc(x, q[1], r + 8, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
     dot(x, q[1] + 3, r + 2, 'rgba(0,0,0,.28)'); dot(x, q[1], r + (big ? 3.5 : sp ? 5 : 2), big ? '#ffd23e' : sp ? sp.col : '#fff'); dot(x, q[1], r, n.own === 1 ? col.main : n.own === 2 ? FOE : '#fffdf2');
     if (n.hit > 0) dot(x, q[1], r, `rgba(255,255,255,${n.hit * 0.5})`);
     ctx.font = `900 ${r * 1.12}px ${FN}`; ctx.fillStyle = n.own ? '#fff' : '#3c3a33'; ctx.fillText(W.fx.hide && n.own !== 1 && !W.over && !n.nb.some(k => N[k].own === 1) ? '?' : String(Math.max(0, Math.round(n.t))), x, q[1] + r * 0.06);
@@ -1286,24 +1370,24 @@ function battleScreen(opt) {
     for (const s of part) { ctx.font = `900 12px ${FN}`; const w = ctx.measureText(s).width, m = Math.min(w, 92); txt(s, clamp(q[0], m / 2 + 2, vw - m / 2 - 2), y, w > 92 ? Math.max(9, 12 * 92 / w) : 12, '#222'); y += 11; }
   }
   function march(g, T) { // 進軍: 兵の 小さな 列
-    const ia = g.path[g.leg], ib = g.path[g.leg + 1], a = P[ia], b = P[ib], p = Math.min(1, g.p), x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p;
+    const ia = g.path[g.leg], ib = g.path[g.leg + 1], a = P[ia], b = P[ib], p = Math.min(1, g.p); let x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p;
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, dir = ux >= 0 ? 1 : -1, key = g.own === 1 ? colKey(col) : 'enemy', tag = g.own === 1 ? col.main : FOE;
     const sea = W.E.some(e => e.sea && (e.a === ia && e.b === ib || e.a === ib && e.b === ia));
-    if (g.fly) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y + 10, 18, 5, 0, 0, 7); ctx.fill(); drawSpr(ctx, g.kind === 'heli' ? 'heli' : 'trans', key, x, y - 16 + Math.sin(T * 8) * 2, 0.8, dir, 0, 1, true); }
+    if (g.k === 'tank' || g.k === 'horse') { x += -uy * 13; y += ux * 13; const j = g.k === 'horse' ? Math.abs(Math.sin(T * 16)) * 3 : 0; ctx.fillStyle = tag + '99'; ctx.beginPath(); ctx.ellipse(x, y + 8, 16, 5, 0, 0, 7); ctx.fill(); drawSpr(ctx, sea ? 'ship' : g.k, key, x, y + 12 - j, 0.8, dir); hpBar(x, y + 15, 26, g.n / (g.mx || g.n), '#39d06a'); }
+    else if (g.fly) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y + 10, 18, 5, 0, 0, 7); ctx.fill(); drawSpr(ctx, g.k === 'heli' ? 'heli' : 'trans', key, x, y - 18 + Math.sin(T * 8) * 2, g.k === 'heli' ? 1.1 : 0.8, dir, 0, 1, true); if (g.k === 'heli') hpBar(x, y - 2, 26, g.n / (g.mx || g.n), '#39d06a'); }
     else if (sea) drawSpr(ctx, 'ship', key, x, y + 10 + Math.sin(T * 4) * 1.5, 0.7, dir);
     else {
       const k = Math.min(6, Math.max(1, Math.ceil(g.n / 4)));
       for (let i = k - 1; i >= 0; i--) {
-        const bk = 10 * Math.floor(i / 2) + (g.kind === 'tank' ? 26 : 0), sd = k > 1 ? (i % 2 ? 6 : -6) : 0, qx = x - ux * bk - uy * sd, qy = y - uy * bk + ux * sd;
-        ctx.fillStyle = tag + '99'; ctx.beginPath(); ctx.ellipse(qx, qy + 8, 8, 3, 0, 0, 7); ctx.fill(); drawSpr(ctx, g.kind === 'horse' ? 'horse' : 'inf', key, qx, qy + 9 - Math.abs(Math.sin(T * (g.kind === 'horse' ? 16 : 10) + i)) * 2.5, 0.5, dir);
+        const bk = 10 * Math.floor(i / 2), sd = k > 1 ? (i % 2 ? 6 : -6) : 0, qx = x - ux * bk - uy * sd, qy = y - uy * bk + ux * sd;
+        ctx.fillStyle = tag + '99'; ctx.beginPath(); ctx.ellipse(qx, qy + 8, 8, 3, 0, 0, 7); ctx.fill(); drawSpr(ctx, 'inf', key, qx, qy + 9 - Math.abs(Math.sin(T * 10 + i)) * 2.5, 0.5, dir);
       }
-      if (g.kind === 'tank') drawSpr(ctx, 'tank', key, x, y + 12, 0.75, dir);
     }
   }
-  function tagOf(g) { // 兵の 数の ふだ(街の 数字に かぶる 間は 出さない)
+  function tagOf(g) { if (g.k && !g.inf) return; // 兵の 数の ふだ(街の 数字に かぶる 間は 出さない)
     const a = P[g.path[g.leg]], b = P[g.path[g.leg + 1]], p = Math.min(1, g.p), x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p, tag = g.own === 1 ? col.main : FOE;
     if (!g.fly && P.some(q => Math.hypot(q[0] - x, q[1] - y + 24) < R + 8)) return;
-    const s = String(Math.max(1, Math.round(g.n))), by = y - (g.fly ? 40 : 28); ctx.font = `900 14px ${FN}`; const w = ctx.measureText(s).width + 10;
+    const s = String(Math.max(1, Math.round(g.k ? g.inf : g.n))), by = y - (g.fly ? 40 : 28); ctx.font = `900 14px ${FN}`; const w = ctx.measureText(s).width + 10;
     ctx.fillStyle = tag; roundRect(ctx, x - w / 2, by - 9, w, 18, 8); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(s, x, by + 1);
   }
   function missile(m, T) { // ねらわれた 街: しるしと のこりの びょう。さいごに 上から おちる
@@ -1327,6 +1411,7 @@ function battleScreen(opt) {
     for (const f of fx) {
       f.t += dt; const p = f.t / f.T; if (p >= 1) continue;
       if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; ctx.globalAlpha = 1 - p; dot(f.x, f.y, 3.5 * (1 - p * 0.5), f.c); }
+      else if (f.k === 'b' && f.big) { const x = f.x + (f.x2 - f.x) * p, y = f.y + (f.y2 - f.y) * p - Math.sin(p * Math.PI) * 34; dot(x, y, 7, '#fff'); dot(x, y, 5.5, '#333'); if (p > 0.93 && f.hit) { f.hit(); f.hit = null; } }
       else if (f.k === 'b') { dot(f.x + (f.x2 - f.x) * p, f.y + (f.y2 - f.y) * p - Math.sin(p * Math.PI) * 22, 5, '#fff'); dot(f.x + (f.x2 - f.x) * p, f.y + (f.y2 - f.y) * p - Math.sin(p * Math.PI) * 22, 3.5, f.c); }
       else if (f.k === 'r') { ctx.globalAlpha = 1 - p; ctx.lineWidth = 8 * (1 - p) + 1; ctx.strokeStyle = f.c; ctx.beginPath(); ctx.arc(f.x, f.y, R + p * 60, 0, 7); ctx.stroke(); }
       else { ctx.globalAlpha = Math.min(1, (1 - p) * 2); txt(f.s, clamp(f.x, 40, vw - 40), f.y - p * 18, 17, f.c, '#22252c', 5); }
@@ -1351,7 +1436,7 @@ function titleScreen() {
     <div class="ttop"><span data-furi-slot></span><button class="btn sm" id="upd">🔄 こうしん</button></div>
     <div class="logo">${['jp', 'br', 'za', 'fr', 'au'].map(c => flagImg(c, 'lf')).join('')}</div>
     <h1>国とり せかいとういつ</h1>
-    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver4.0</small></p>
+    <p class="lead">国旗の 色で 世界を ぬりかえよう! <small class="ver" data-nofuri>Ver4.1</small></p>
     ${S.clears ? `<p class="prog">🏆 世界統一 ${S.clears}回</p>` : ''}
     <div class="tbtns">
       ${g ? `<button class="btn main big" id="cont">▶ つづきから <small>${flagImg(g.me, 'ifl')} ${nameOf(g.me)}・${myCount()}/${CT.length}か国</small></button>` : ''}
@@ -1371,7 +1456,8 @@ function howTo() {
     <li><b>黄色く 光る 国</b>を せめられる。海の 国からは 🚢 船でも 行ける。</li>
     <li>バトルは「街とり」。<b>自分の 街から となりの 街へ ゆびで なぞる</b>と、兵の 半分が 進む。</li>
     <li>街の 数字より 多い 兵が 着くと、街が 自分の 国旗に かわる。🏰 <b>首都を とったら 勝ち!</b></li>
-    <li>戦車や 大砲は、バトルで 1回ずつ 使う「札」。4まい えらんで もっていこう。</li>
+    <li>戦車や 大砲は「札」。4まい もっていける。バトルで 自分の 街に 出すと、たおされるまで のこって たたかう。</li>
+    <li>戦車は 歩兵に、大砲は 戦車に、騎兵は 大砲と 白い 街に つよい。</li>
     <li>ぜんぶの 国を とったら 世界統一!</li>
     <li>📱 iPhoneは、共有ボタンの「ホーム画面に 追加」から ひらくと 画面いっぱいに なるよ。</li></ol>`, 'わかった', '');
 }
@@ -1485,8 +1571,8 @@ function shopScreen(target) {
       ${target ? `<div class="vs">
         <div class="vrow"><div class="vside">${flagImg(g.me, 'vfl')}<b>${nameOf(g.me)}</b><small>⚔️ ${fmt(armyCount(g.army))}にん</small></div><b class="vsx">VS</b>
           <div class="vside">${flagImg(ownerOf(target), 'vfl')}<b>${nameOf(target)}</b><small>⚔️ ${fmt(armyCount(f.army))}にん</small></div></div>
-        <div class="foe">${UT.filter(t => f.army[t]).map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">×${f.army[t]}</span>`).join('')}${f.L > 1 ? `<span class="lv">Lv${f.L}</span>` : ''}</div>
-        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}</p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${(myCount() < 2 ? [] : spotsOf(target)).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p>${pers ? `<p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>` : ''}${f.tier >= 2 && ownerOf(target) === target ? '<p class="bossl">🏰🏰 首都が 2つ ある 大国戦!</p>' : ''}${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}${target && helpOf(target) ? '<p class="bossl hlp">💪 おうえんの 兵が きてくれた!</p>' : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
+        <div class="foe">${(eu => eu.length ? `てきの 兵器 ${eu.map(t => `<span><img src="${unitPic(t, 'enemy')}" alt="">${UNITS[t].name}</span>`).join('')}` : 'てきは 歩兵だけ')(warSetup(target, f, false).eu)}</div>
+        <p class="odd"><span class="odds big" style="background:${od.c}">${od.t}</span>${via === 'sea' ? ' 🚢 船で 上陸' : ''}<span class="eum">${warSetup(target, f, false).eu.map(t => `<img src="${unitPic(t, 'enemy')}" alt="てきの ${UNITS[t].name}">`).join('')}</span></p>${traitTags(target, f, true) ? `<p class="kn">${traitTags(target, f, true)}</p>` : ''}<p class="spots">街 ${CITY[target][3].length}${(myCount() < 2 ? [] : spotsOf(target)).map(([, k]) => ` ・ ${SPOT[k].icon} ${SPOT[k].name}`).join('')}</p>${pers ? `<p class="pers">${PERS[pers].icon} てきは ${PERS[pers].name}<small>${PERS[pers].tip}</small></p>` : ''}${f.tier >= 2 && ownerOf(target) === target ? '<p class="bossl">🏰🏰 首都が 2つ ある 大国戦!</p>' : ''}${wx ? `<p class="wxl">${WX[wx.k].icon} ${wxName(wx)}: ${WX[wx.k].say}</p>` : ''}${target && helpOf(target) ? '<p class="bossl hlp">💪 おうえんの 兵が きてくれた!</p>' : ''}<div class="hand">${[0, 1, 2, 3].map(i => { const t = hand[i]; return t ? `<button class="hs ${ng(t) ? 'ng' : ''}" data-i="${i}" data-noconfirm><img src="${unitPic(t, g.color)}" alt=""><b>${UNITS[t].name}</b>${ng(t) ? `<i>${WX[wx.k].icon}✕</i>` : ''}</button>` : '<span class="hs no">🎴</span>'; }).join('')}</div>
         <button class="btn main big" id="fight">⚔️ たたかう!</button>
         ${od.k === 0 ? '<button class="btn" id="sur">🏳️ こうさん させる(バトルなし)</button>' : ''}
       </div>` : ''}
@@ -1514,7 +1600,7 @@ function unitRow(t) {
   const g = G(), u = UNITS[t], lv = g.lv[t], uc = upCost(t, lv), can = BUY.includes(t), cd = CARDS.includes(t), ul = !can || unlocked(t);
   const pic = `<img class="upic" src="${unitPic(t, ul ? g.color : 'enemy')}" alt="">`;
   if (!ul) return `<div class="urow lock">${pic}<div class="uinfo"><b>🔒 ${u.name}</b><small>${unlockText(t)}と やとえる</small></div></div>`;
-  const info = `<div class="uinfo"><b>${u.name} <span class="cnt">×${fmt(g.army[t])}</span>${can ? ` <span class="lv">Lv${lv}</span>` : ''}</b><small class="${cd ? 'cn' : ''}">${cd ? CARD[t].say : can || t === 'elite' ? u.note : 'いまは 始めの 兵を 少し ふやす'}</small></div>`;
+  const info = `<div class="uinfo"><b>${u.name} <span class="cnt">×${fmt(g.army[t])}</span>${can ? ` <span class="lv">Lv${lv}</span>` : ''}</b><small class="${cd ? 'cn' : ''}">${cd ? CARD[t].say + (CARD[t].vs ? '<br>' + CARD[t].vs : '') : can || t === 'elite' ? u.note : 'いまは 始めの 兵を 少し ふやす'}</small></div>`;
   if (!can) return `<div class="urow">${pic}${info}</div>`;
   const n = cd ? cardsNow().filter(x => x === t).length : 0;
   const ck = cd ? `<div class="cks"><button class="btn sm ck" data-t="${t}" data-d="-1" data-noconfirm ${n ? '' : 'disabled'}>－</button><b>🎴${n}</b><button class="btn sm ck" data-t="${t}" data-d="1" data-noconfirm ${n < (g.army[t] || 0) ? '' : 'disabled'}>＋</button></div>` : `<button class="btn sm buy" data-t="${t}" data-n="10" ${g.coins < u.cost * 10 ? 'disabled' : ''}>+10<small>🪙${u.cost * 10}</small></button>`;
@@ -1523,7 +1609,9 @@ function unitRow(t) {
 // はじめて 出会った ものを、1回の バトルに 1つだけ みじかく 教える
 function lessonFor(st) {
   if (!S.seen) S.seen = {}; if (window.__noLesson) return null; // 検査の 時だけ
-  const L = [], sp = st.noSpot ? [] : spotsOf(st.c).map(s => s[1]);
+  const L = [], cs = cardsNow(); if (cs.some(k => UNIT[k])) L.push(['unit', '🎴 札は 兵器に なる', '札を えらんで 自分の 街を タップ。兵器は たおされるまで のこって、なぞると いっしょに 進むよ']);
+  if (st.eu && st.eu.length) L.push(['eunit', '⚠️ てきも 兵器を 出す', '戦車には 大砲、大砲には 騎兵が つよいよ']);
+  const sp = st.noSpot ? [] : spotsOf(st.c).map(s => s[1]);
   if (st.boss) L.push(['boss', '🏰 大国は 2だんがまえ', '首都を とっても、のこりの 兵が 2つ目の 首都へ うつるよ。2つとも とろう!']);
   if (sp.includes('fac')) L.push(['fac', '🏭 工場の 街', 'とると 兵が はやく ふえるよ']);
   if (sp.includes('air')) L.push(['air', '✈️ 空港の 街', 'とると どの 街へも とんで いけるよ。空港から なぞってみよう']);

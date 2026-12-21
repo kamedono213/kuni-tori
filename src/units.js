@@ -1,21 +1,21 @@
 // ---------- ユニット・軍の強さ・バトルの しくみ(画面を使わない部分。tools/simtest.js でも 動かす)
-// バトルは「街とり」(citywar.js・warscreen.js)。札として 使うのは CARD の 8つ。歩兵と そのほかの 兵器は 始めの 兵を 少し ふやす。
+// バトルは「街とり」(citywar.js・warscreen.js)。札として 使うのは CARD の 8つ(兵器は citywar.js の UNIT)。歩兵と そのほかの 兵器は 始めの 兵を 少し ふやす。
 // hp・dmg などは Ver2 の 横出撃バトルの 数(いまは 使っていない)
 const UNITS = {
   inf: { name: '歩兵', cls: 'light', cost: 10, hp: 10, dmg: 2, cd: 1.0, range: 90, spd: 28, vs: { art: 2 }, note: '始めの 兵が 少し ふえる' },
-  horse: { name: '騎兵', cls: 'light', cost: 16, hp: 14, dmg: 3, cd: 0.9, range: 45, spd: 55, vs: { art: 2.5 }, note: '街の 兵 ぜんいんで はやく 進む' },
-  tank: { name: '戦車', cls: 'veh', cost: 45, hp: 52, dmg: 11, cd: 1.6, range: 140, spd: 22, vs: { light: 2 }, note: 'つぎの 進軍が とても つよい' },
-  art: { name: '大砲', cls: 'art', cost: 70, hp: 24, dmg: 15, cd: 2.6, range: 320, spd: 13, splash: 46, vs: { veh: 2 }, note: 'ねらった 街の 兵を 半分に' },
+  horse: { name: '騎兵', cls: 'light', cost: 16, hp: 14, dmg: 3, cd: 0.9, range: 45, spd: 55, vs: { art: 2.5 }, note: 'とても はやい。白い 街と 大砲に つよい' },
+  tank: { name: '戦車', cls: 'veh', cost: 45, hp: 52, dmg: 11, cd: 1.6, range: 140, spd: 22, vs: { light: 2 }, note: '歩兵に つよい。おそい。大砲に よわい' },
+  art: { name: '大砲', cls: 'art', cost: 70, hp: 24, dmg: 15, cd: 2.6, range: 320, spd: 13, splash: 46, vs: { veh: 2 }, note: '街から となりを うちつづける。戦車に つよい' },
   bike: { name: 'バイク兵', cls: 'veh', cost: 30, hp: 22, dmg: 5, cd: 0.6, range: 80, spd: 62, vs: { light: 1.5 }, note: 'はやい。兵に つよい' },
-  heli: { name: 'ヘリ', cls: 'air', cost: 110, hp: 90, dmg: 14, cd: 0.7, range: 180, spd: 40, vs: { veh: 2 }, note: 'どの 街へも とんで いける' },
-  medic: { name: '救急車', cls: 'veh', cost: 50, hp: 40, dmg: 0, cd: 1.5, range: 150, spd: 26, heal: 5, note: '自分の 街の 兵を すぐ ふやす' },
+  heli: { name: 'ヘリ', cls: 'air', cost: 110, hp: 90, dmg: 14, cd: 0.7, range: 180, spd: 40, vs: { veh: 2 }, note: '歩兵を のせて どの 街へも とぶ' },
+  medic: { name: '救急車', cls: 'veh', cost: 50, hp: 40, dmg: 0, cd: 1.5, range: 150, spd: 26, heal: 5, note: 'いる 街の 兵が はやく ふえる。兵器も なおる' },
   sniper: { name: '狙撃兵', cls: 'light', cost: 28, hp: 8, dmg: 9, cd: 2.2, range: 340, spd: 20, vs: { light: 2.5 }, note: 'とおくから 兵を ねらう' },
   apc: { name: '装甲車', cls: 'veh', cost: 55, hp: 70, dmg: 7, cd: 0.8, range: 110, spd: 36, vs: { light: 2 }, note: 'かたくて はやい。兵に つよい' },
   jet: { name: '戦闘機', cls: 'air', cost: 90, hp: 60, dmg: 10, cd: 0.8, range: 220, spd: 60, vs: { air: 3 }, gnd: 0.6, note: '空の てきに とても つよい' },
   drone: { name: 'ドローン', cls: 'air', cost: 20, hp: 12, dmg: 3, cd: 0.7, range: 90, spd: 50, vs: { light: 1.5 }, note: 'やすい。空から 兵を ねらう' },
   guard: { name: '重装兵', cls: 'light', cost: 40, hp: 70, dmg: 3, cd: 1.0, range: 50, spd: 22, note: 'とても かたい。まえで まもる' },
   missile: { name: 'ミサイル', cls: 'air', cost: 35, hp: 10, dmg: 45, cd: 1, range: 24, spd: 150, boom: 70, vs: { air: 3 }, note: '4びょう後に 街の 兵を 大きく へらす' },
-  supply: { name: '補給車', cls: 'veh', cost: 60, hp: 45, dmg: 0, cd: 1, range: 60, spd: 14, energy: 0.25, note: 'しばらく 自分の 街の 兵が はやく ふえる' },
+  supply: { name: '補給車', cls: 'veh', cost: 60, hp: 45, dmg: 0, cd: 1, range: 60, spd: 14, energy: 0.25, note: 'いる 街と となりの 街の 兵が はやく ふえる' },
   trans: { name: '輸送ヘリ', cls: 'air', cost: 90, hp: 80, dmg: 0, cd: 1, range: 200, spd: 45, drop: 5, note: '歩兵を 5にん はこんで くる' },
   panjan: { name: 'ころがり ばくだん', cls: 'veh', cost: 40, hp: 30, dmg: 60, cd: 1, range: 20, spd: 70, boom: 70, vs: { base: 3 }, note: 'ころがって ドカン!陣地に つよい' },
   eng: { name: '工兵車', cls: 'veh', cost: 60, hp: 80, dmg: 8, cd: 1.2, range: 50, spd: 24, vs: { base: 4 }, note: '自分の 街を とりでに する' },
@@ -30,16 +30,16 @@ const UNITS = {
 const UT = Object.keys(UNITS);
 const BUY = ['tank', 'art', 'horse', 'heli', 'medic', 'eng', 'missile', 'supply', 'inf']; // いま やとえる もの(歩兵の ほかは 札)。ほかの 兵器は 持っていれば 始めの 兵が 少し ふえる
 // バトルで 使う 札
-// tg: send=なぞって 送る 時に きく / foe=てきか 白い 街を タップ / own=自分の 街を タップ / now=すぐ
+// tg: own=自分の 街を タップ(兵器は 街に 出て、たおされるまで のこる。工兵車は とりでに) / foe=てきか 白い 街を タップ
 const CARD = {
-  tank: { tg: 'send', say: '進軍が つよい', how: '戦車: つぎに 送る 兵が とても つよい。なぞって 送ろう' },
-  art: { tg: 'foe', say: '兵を 半分に', how: '大砲: ねらう 街を タップ。兵が 半分に なる' },
-  horse: { tg: 'send', say: 'ぜんいん 急ぐ', how: '騎兵: 街の 兵が ぜんいん はやく 進む。街は からに なるよ' },
-  heli: { tg: 'send', say: 'どこへも とぶ', how: 'ヘリ: 自分の 街から どの 街へも なぞって とべる' },
-  medic: { tg: 'own', say: '兵を ふやす', how: '救急車: 自分の 街を タップ。すぐに 兵が ふえる' },
+  tank: { tg: 'own', say: '歩兵に つよい', how: '戦車: 自分の 街を タップして 出す。なぞると いっしょに 進む' },
+  art: { tg: 'own', say: 'となりを うつ', vs: '戦車に つよい', how: '大砲: てきの となりの 街に おこう。ずっと うちつづける' },
+  horse: { tg: 'own', say: 'はやい', vs: '大砲に つよい', how: '騎兵: 白い 街や 大砲の となりに 出そう。すぐに とれる' },
+  heli: { tg: 'own', say: 'どこへも とぶ', how: 'ヘリ: 兵の 多い 街に 出そう。なぞると 兵を のせて とぶ' },
+  medic: { tg: 'own', say: '兵が ふえる', how: '救急車: 兵を ふやしたい 街に おこう。兵器も なおす' },
   eng: { tg: 'own', say: 'とりでを 作る', how: '工兵車: 自分の 街を タップ。となりの てきを うつ 🛡️とりでに' },
   missile: { tg: 'foe', say: 'あとで ドカン', how: 'ミサイル: ねらう 街を タップ。4びょう後に 兵が とても へる' },
-  supply: { tg: 'now', say: 'みんな ふえる', how: '' },
+  supply: { tg: 'own', say: 'まわりも ふえる', how: '補給車: 自分の 街の まん中に おこう。となりの 街も ふえる' },
 };
 const CARDS = Object.keys(CARD);
 // やとえる ように なる 条件: n=とった国の数 / sea=船で 上陸した回数 / big=大国に 勝った回数 / cont=せいはした 大陸の数
